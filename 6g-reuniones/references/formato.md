@@ -27,9 +27,9 @@ Además de las cuatro base, una reunión puede tener estas secciones (H1; catál
 
 Cada tipo tiene su **plantilla** (`plantilla` en `tipos.json`): qué secciones lleva y en qué orden, los apartados y los **puntos fijos** (líneas sin persona, iguales en cada reunión, con enlace si lo tienen: embudo → CRM, rocas → Planeación). Lo que va antes del primer H1 («Plaud grabando») es una casilla suelta: no se arrastra ni es tarea de nadie.
 
-- **Daily:** Plaud grabando · Revisar · Temas (Puntos fijos: embudo, oferta, rocas · Temas nuevos) · Parking · Siguientes pasos · Aparcados y mejoras.
+- **Daily:** Plaud grabando · Revisar · Temas (Puntos fijos: embudo, rocas · Temas nuevos) · Parking · Siguientes pasos · Aparcados y mejoras.
 - **Weekly:** Plaud grabando · Celebración · Resumen de la semana · Postmoto · y lo mismo que la Daily (más el punto fijo «Cuántos vídeos salieron»).
-- **Daily de producto y redes:** las cuatro base y Parking.
+- **Daily de producto y redes:** las cuatro base y Parking. La de producto lleva además los puntos fijos «Revisar oferta» (desde el 26-nov; antes iba en la Daily 6G) y, al final, «Pedro - Revisar tus tareas».
 
 **Informar es opcional** (desde el 13-nov-2026): la Daily y la Weekly no la llevan, como la plantilla de Santi. Una página está en formato nuevo si tiene Revisar, Temas y Siguientes pasos.
 
@@ -66,7 +66,7 @@ Casillas de inicio: Plaud grabando · Roles (por defecto «Pedro presenta · San
 
 ## Reuniones recurrentes
 
-Daily de producto, redes, Daily y Weekly se crean solas (`recurrente` en `tipos.json`). Toca el día que hay evento de su tipo en el calendario de 6 Grados, a su hora. La Daily de producto, sin serie propia, va los días de Daily: a su hora si tiene evento o, si no, al acabar la Daily. Sin calendario, se usan los `dias` (1 = lunes) y la `hora` de `tipos.json`. Nunca se duplica: si alguien ya la creó, no se toca. Las crea una rutina del Mac de Pedro cada 30 min, de lunes a viernes, como red de seguridad: solo si a 1 h de empezar nadie la ha creado (`rutina.antes_min`), para no adelantarse a quien las crea siempre (el Claude de Santi, Pablo). Desde la skill o desde la web (apartado «Recurrentes») se pueden crear antes.
+Daily de producto, redes, Daily y Weekly se crean solas (`recurrente` en `tipos.json`). Toca el día que hay evento de su tipo en el calendario de 6 Grados, a su hora. La Daily de producto, sin serie propia, va los días de Daily: a su hora si tiene evento o, si no, al acabar la Daily. Sin calendario, se usan los `dias` (1 = lunes) y la `hora` de `tipos.json`. Nunca se duplica: si alguien ya la creó, no se toca. Las crea una rutina del Mac de Pedro cada 30 min, de lunes a viernes, y desde el 25-nov-2026 las crea todas a primera hora, sin esperar margen (`rutina.antes_min` es null). Desde la skill o desde la web (apartado «Recurrentes») se pueden crear antes.
 
 Al formatear una reunión, las líneas de **Revisar** se copian con su texto exacto (sin reformular, sin mover el nombre, sin cortar): se casan por texto con la reunión anterior y con las tareas de cada persona.
 

@@ -54,7 +54,9 @@ Lee `formato.md` antes de la primera escritura de la sesión.
 | «crea las reuniones de hoy», «qué reuniones recurrentes hay», «se ha creado la de…» | RECURRENTES | `recurrentes [--dia D]` · `crear-recurrentes [--dia D] [--simular]` |
 | «formatea la daily de hoy», «ponla en el formato», «ordena esta reunión» | FORMATEAR | `formatear daily [--dia D]` y luego `formatear <id> --aplicar propuesta.json` |
 | «añade a informar…», «para informar: …» | AÑADIR → Informar | `anadir producto informar "…" --persona pedro [--detalle "…"]` |
-| «añade un tema…», «propuesta: …», «hay que hablar de…» | AÑADIR → Temas | `anadir producto temas "…" --persona pedro [--enlace https://…]` (el enlace saca el botón «Abrir» de la web; uno pegado en el texto no) |
+| «mete este tema en general / contenido / producto», «a los temas de la weekly», «añade un tema…», «hay que hablar de…» | BANDEJA DE TEMAS (por defecto para cualquier tema) | `tema general "…" --persona pablo [--enlace https://…]` (general = Daily 6G y Weekly · `contenido` · `producto`): entra en la reunión de esa serie de hoy o la próxima; si no hay ninguna creada, espera y entra al crearla. Solo con `anadir <reunión> temas` si piden una reunión concreta |
+| «al parking general (Warm)», «aparca este tema en contenido» | BANDEJA → Parking | `tema general "…" --parking --grupo Warm` |
+| «qué temas hay en general / contenido / producto», «la base de temas» | CONSULTAR TEMAS | `temas general` |
 | «apunta un siguiente paso», «X se encarga de…», «me comprometo a…» | AÑADIR → Siguientes pasos (**siempre con fecha**) | `anadir producto pasos "…" --persona santi --fecha miércoles` |
 | «apárcalo», «al parking», «para más adelante» | AÑADIR → Parking (tema) o Aparcados y mejoras (paso) | `anadir daily parking "…"` · `anadir daily aparcados "…"` |
 | «celebramos…», «dato de la semana», «postmoto: …» (Weekly) | AÑADIR → Celebración / Resumen de la semana / Postmoto | `anadir weekly celebracion "…"` · `anadir weekly postmoto "…" --grupo "Qué fue bien"` |
@@ -63,7 +65,7 @@ Lee `formato.md` antes de la primera escritura de la sesión.
 | «sigue pendiente X», «pásalo al jueves», «↓» | PENDIENTE (con fecha nueva; cuenta como pasada) | `pasar producto "X" --fecha jueves` |
 | «este tema para la próxima», «pasa el tema X», «no nos ha dado tiempo a X» (un TEMA) | PASAR TEMA (a Temas de la próxima reunión) | `pasar producto "X"` (sin `--fecha`; `--no` lo deshace) |
 | «pásalo a la daily de producto», «ese tema es de contenido», «llévate este paso a producto» | MOVER A OTRA REUNIÓN | `mover-a <reunión de origen> "X" producto` (o `redes`, `daily`): la línea va a la reunión de ese tipo de hoy o la próxima, al mismo apartado; en la de origen va a la papelera. Si no existe esa reunión, dice cuál crear |
-| «convierte el tema X en to-do», «X lo hace Santi para el jueves» (un TEMA) | TO-DO (a Siguientes pasos, con persona y fecha) | `mover-a producto "X" pasos --fecha jueves --persona santi` |
+| «convierte el tema X en to-do», «X lo hace Santi para el jueves» (un TEMA) | TO-DO (a Siguientes pasos, con persona y fecha) | `mover-a producto "X" pasos --fecha jueves --persona santi` (de varias: `--persona pedro,santi`, un to-do para cada una) |
 | «aparca X», «eso no es para ya» (una línea de Revisar o un paso) | APARCAR | `aparcar daily "X"` |
 | «cámbiale la fecha a X», «X es para el viernes» (paso de la reunión de hoy) | FECHA | `fecha daily "X" viernes` |
 | «cómo vamos de cumplimiento», «qué porcentaje cumplimos» | CUMPLIMIENTO | `cumplimiento [--semanas 4]` (la semana de la Weekly: `--semanas 1 --hasta <domingo anterior>`) |
@@ -75,9 +77,15 @@ Lee `formato.md` antes de la primera escritura de la sesión.
 | «qué quedó pendiente de la anterior», «cómo va la reunión» | CONSULTAR | `leer producto [--dia D]` |
 | «la transcripción de la reunión X», «qué se dijo en…» | TRANSCRIPCIÓN | `plaud producto [--md]`; si Plaud no está conectado, skill `6g-plaud` |
 
+### Bandejas de temas (Pablo, 27-nov-2026)
+
+«Tiene que haber una base de temas general, una de contenido y una de producto (todas son de 6 Grados), y simplemente se mete ahí, porque yo no sé si va a haber weekly o va a dar tiempo». Un tema no se ata a una reunión: se apunta en la bandeja de su serie con `tema <general|contenido|producto> "…"` y llega solo a la reunión de esa serie de hoy o la próxima (general = la Daily 6G y la Weekly, que son una sola cadena). Si no se ve, pasa a la siguiente como cualquier tema; el Parking va en la misma bandeja con su etiqueta (`--parking --grupo Warm`) y se arrastra solo. `temas <serie>` enseña la base entera: lo que espera reunión, los temas sin ver y el Parking. Cada bandeja es una reunión especial (tipo `bandeja-<serie>`; la general se guarda como `bandeja-6g`, sin fecha y archivada), así que no sale en Hoy, en el Historial, en los to-dos ni en el cumplimiento. Lo que espera entra al crear la reunión o, si la creó un ordenador con el código anterior, al abrirla.
+
 ### Elegir la reunión de un tema o un paso (Pedro, daily de producto 19-nov)
 
-Antes de AÑADIR un tema, un informar o un siguiente paso, decide a qué reunión va. Si Pedro no la nombra, **propón la reunión y que él confirme** (una línea: «¿Lo apunto en la daily de producto?»); solo si la dice explícita, se apunta sin preguntar.
+**Un TEMA no se ata a una reunión** (Santi, 28-nov-2026): va siempre a la bandeja de su serie con `tema <general|contenido|producto>`, sin mirar qué reuniones hay creadas ni qué día es, y nunca se crea una reunión ni se escribe en una pasada para meterlo. Equivalencias: `producto` → bandeja `producto` · `redes` (contenido) → `contenido` · `daily` y `weekly` → `general`. `anadir <reunión> temas` solo si piden expresamente una reunión concreta de un día concreto (la que se está celebrando).
+
+Antes de AÑADIR un informar o un siguiente paso (o de elegir la bandeja de un tema), decide a qué reunión o serie va. Si Pedro no la nombra, **propón la reunión y que él confirme** (una línea: «¿Lo apunto en la daily de producto?»); solo si la dice explícita, se apunta sin preguntar.
 - **Producto** (`producto`): lo de Santi y Pedro: diseño de producto, clientes.
 - **Contenido** (`redes`): lo de Santi y Pablo: marketing, contenido.
 - **Daily** (`daily`): lo de los tres, cosas de socios.
@@ -102,7 +110,7 @@ Antes de AÑADIR un tema, un informar o un siguiente paso, decide a qué reunió
 2. **Confirma antes de crear** en una línea: título, fecha y hora, equipo y cuántas casillas se arrastran de la anterior.
 3. Con el comando: `crear <tipo> --dia D --hora HH:MM`. Hace todo:
    - no duplica si ya existe;
-   - monta la **plantilla del tipo** (`plantilla` en `tipos.json`): las secciones en su orden, los apartados («Puntos fijos», «Temas nuevos»…) y los puntos fijos con su enlace. La Daily lleva «Plaud grabando», Puntos fijos (embudo, oferta, rocas), Parking y Aparcados y mejoras; la Daily de producto, el punto fijo «Las tres últimas piezas de contenido que he visto y qué he actualizado en el playbook de producto» (Weekly de producto 23-nov; Santi: el 80 % de oferta y negocio, «cada dos días alguna cosa de IA»), que cada uno cuenta en Informar, y al final «Pedro - Revisar tus tareas» (Santi, Daily de producto 24-nov: «meto un punto fijo al final de todas nuestras daily de producto, que es revisar tus tareas»); la Weekly no lleva puntos fijos en Temas (Weekly 23-nov) y sí Celebración, Resumen de la semana (CRM, rocas, cumplimiento y vídeos), Postmoto y Nueva semana (solo el enlace a las rocas, sin caja para añadir), Parking y Aparcados;
+   - monta la **plantilla del tipo** (`plantilla` en `tipos.json`): las secciones en su orden, los apartados («Puntos fijos», «Temas nuevos»…) y los puntos fijos con su enlace. La Daily lleva «Plaud grabando», Puntos fijos (embudo, rocas), Parking y Aparcados y mejoras; la Daily de producto, el punto fijo «Las tres últimas piezas de contenido que he visto y qué he actualizado en el playbook de producto» (Weekly de producto 23-nov; Santi: el 80 % de oferta y negocio, «cada dos días alguna cosa de IA»), que cada uno cuenta en Informar, «Revisar oferta» (desde el 26-nov; Daily 6G 25-nov: «meter el punto de revisar oferta en el producto en vez de» la daily) y al final «Pedro - Revisar tus tareas» (Santi, Daily de producto 24-nov: «meto un punto fijo al final de todas nuestras daily de producto, que es revisar tus tareas»); la Weekly no lleva puntos fijos en Temas (Weekly 23-nov) y sí Celebración, Resumen de la semana (CRM, rocas, cumplimiento y vídeos), Postmoto y Nueva semana (solo el enlace a las rocas, sin caja para añadir), Parking y Aparcados;
    - copia a «Revisar» lo sin marcar de la anterior (sus Siguientes pasos y lo de su Revisar que nadie resolvió), sin repetir;
    - **arrastra** el Parking y los Aparcados de la anterior (también el apartado «Parking» de Temas);
    - la «anterior» es la de su **cadena**: la Daily y la Weekly se siguen la una a la otra (`cadena` en `tipos.json`);
@@ -116,7 +124,7 @@ Desde el 13-nov-2026 todos los tipos nacen en formato nuevo, también la Daily 6
 
 Daily de producto, redes, Daily y Weekly se crean solas (`recurrente` de cada tipo en `tipos.json`):
 - **Cuándo toca:** el día que hay evento de su tipo en el calendario de 6 Grados, a su hora. La Daily de producto (`producto`) no tiene serie propia: va los días de Daily, a su hora si tiene evento o al acabar la Daily. Sin calendario, los `dias` y la `hora` de `tipos.json`.
-- **Quién las crea:** una rutina del Mac de Pedro (`sh bin/rutina-mac.sh instalar|estado|quitar`) que cada 30 min, de lunes a viernes, lanza `crear-recurrentes --rutina`. Es la red de seguridad: crea cada reunión solo si a 1 h de empezar nadie la ha creado (`rutina.antes_min`), para no adelantarse a quien las crea siempre (el Claude de Santi crea la Daily y la Weekly; Pablo, la de redes).
+- **Quién las crea:** una rutina del Mac de Pedro (`sh bin/rutina-mac.sh instalar|estado|quitar`) que cada 30 min, de lunes a viernes, lanza `crear-recurrentes --rutina`. Desde el 25-nov-2026 crea a primera hora todas las reuniones que tocan ese día, sin esperar a que falte una hora (`rutina.antes_min` es null, pedido por Santiago: «que por defecto estén creadas todas las dailies, siempre, todos los días»); nunca duplica, así que quien la cree antes a mano tampoco molesta.
 - **Nunca duplica:** si ya existe (por fecha o por el día en el título), no la toca.
 - **Desde la skill:** `recurrentes` enseña las series y lo que toca hoy; `crear-recurrentes --simular` dice qué crearía; sin `--simular`, las crea. Confirma antes de crear si no lo han pedido así.
 - **En la web:** el apartado «Recurrentes» (enlace en Hoy y en Ajustes), con el botón «Crear las de hoy que falten».
@@ -144,7 +152,7 @@ La web, en una reunión sin formato, enseña este camino y copia la petición pa
 
 ### AÑADIR (informar · tema · siguiente paso)
 
-1. Encuentra la reunión. Sección según la intención: Informar (lo que alguien cuenta), Temas (lo que hay que hablar o decidir; una propuesta empieza por «Propuesta: »), Siguientes pasos (lo que alguien se compromete a hacer).
+1. Un tema va a su bandeja (ver arriba), no aquí. Para informar y pasos, encuentra la reunión. Sección según la intención: Informar (lo que alguien cuenta), Temas (lo que hay que hablar o decidir; una propuesta empieza por «Propuesta: »), Siguientes pasos (lo que alguien se compromete a hacer).
 2. Redacta la línea sin el nombre (el comando lo pone con `--persona`). No hay límite de palabras (desde el 16-nov-2026): una idea clara por línea; los datos o matices accesorios, con `--detalle`, sin perder nada.
 3. Siguientes pasos: la persona es quien se compromete, aunque lo diga otro. **Lleva fecha siempre** (`--fecha hoy|mañana|lunes…viernes|18/11|2026-11-18`): si no la han dicho, pregúntala («¿para cuándo?») en vez de inventarla; si no es para ya, va a `aparcados`. Sin fecha, el comando no lo añade.
 4. Si la línea ya existe, el comando lo dice y no la duplica.
@@ -165,7 +173,8 @@ Solo en la **reunión de trabajo** (la de hoy o una futura); en una pasada, dilo
 - **Terminar la reunión** (`terminar <reunión>`; en la web, «Terminar reunión» arriba): todo tema de Temas **sin ver** (ni visto ni punto fijo ni del Parking) pasa a Temas de la siguiente reunión de su cadena, con «↓n». Si la siguiente no existe, entra al crearla: `crear` recoge siempre los temas sin ver de la anterior aunque nadie la terminara. Repetirlo no duplica. Pedro (18-nov): «cuando se termine una reunión todos los temas que no se hayan visto se pasen a la siguiente». Al acabar una reunión, lánzalo siempre.
 - **Pasar un tema** (`pasar <reunión> "tema"`, sin fecha): no se ha tratado y va a **Temas de la próxima reunión** de su cadena, con «↓1» (las veces que se ha pasado). En esta se queda atenuado («→ próxima reunión»). Si la siguiente ya está creada, aparece en ella al momento. `--no` lo deshace. Los puntos fijos no se pasan: salen solos.
 - **Mover a otra reunión** (`mover-a <reunión> "X" producto|redes|daily`): lo que se apuntó en la reunión equivocada se cambia de reunión, no se deja mezclado. Vale para temas, parking, aparcados, siguientes pasos y líneas de Revisar. El paso que se apunta con la siguiente reunión ya creada llega también a ella (a Revisar si vence ese día o antes; si no, a Siguientes pasos).
-- **Tema → to-do** (`mover-a <reunión> "tema" pasos --fecha F --persona P`): el tema pasa a «Siguientes pasos» con fecha y con esa persona delante. Si el tema ya lleva persona, `--persona` sobra.
+- **Tema → to-do** (`mover-a <reunión> "tema" pasos --fecha F --persona P`): el tema pasa a «Siguientes pasos» con fecha y con esa persona delante (cambia el nombre que el tema lleva delante: «Santi - X» para Pedro es «Pedro - X»). Si es de varias personas, `--persona pedro,santi`: sale un to-do para cada una, independiente (Daily 6G 27-nov). Si el tema ya lleva la persona buena, `--persona` sobra.
+- **Un tema visto, convertido en to-do, quitado o movido ya no vuelve** (desde el 29-nov): si la siguiente reunión ya estaba creada y se lo había traído, esa copia se quita también (y vuelve si se quita el visto). Antes volvía una y otra vez (Pedro, Daily de producto 27-nov: «Temas todavía no se cierran» y «se mezclan temas y to-dos»). Marca siempre `visto` lo que ya se ha hablado.
 - **Fecha** (`fecha … F`): corrige el día de un paso de «Siguientes pasos» de la reunión de hoy. Lo que ya está en «Revisar» solo cambia de fecha con ↓.
 - **Quitar**: la línea va a la papelera (se puede recuperar desde la web, con «Deshacer», en el momento). Confirma antes si no es una línea que acabes de escribir tú.
 - **Editar**: corrige el texto (sin límite de palabras); el Detalle se queda.
