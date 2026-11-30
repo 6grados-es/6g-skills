@@ -118,6 +118,8 @@ Antes de AÑADIR un informar o un siguiente paso (o de elegir la bandeja de un t
    - nunca escribe líneas inventadas: lo que no trae nada queda vacío.
 4. Eco: `✅ Creada · <título> · <n> pendientes en Revisar · <enlace>`.
 
+**Weekly de producto y Weekly de contenido** (desde el 1-dic-2026; Daily de producto 30-nov: «Weekly de producto y contenido como plantillas»): el día de la Weekly 6G (lunes), `crear producto` y `crear redes` hacen la «Weekly de producto» y la «Weekly de contenido» con su propia plantilla (`semanal` del tipo en `tipos.json`): prework, Resumen de la semana, Postmoto (Bien · Mal · Aprendizaje · Mejora) y luego lo de su daily. Siguen siendo de su serie (producto o contenido). Para probarla: `crear prueba --dia 2027-… --plantilla producto:semanal`.
+
 Desde el 13-nov-2026 todos los tipos nacen en formato nuevo, también la Daily 6G y la Weekly 6G (decisión de Pedro). Las anteriores siguen como estaban (ver FORMATEAR).
 
 ### RECURRENTES (las reuniones que se crean solas)
