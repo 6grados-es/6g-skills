@@ -19,7 +19,7 @@ Además de las cuatro base, una reunión puede tener estas secciones (H1; catál
 
 | Sección | Bloques | Qué es |
 |---|---|---|
-| **Celebración** (Weekly) | lista numerada | Lo bueno de la semana |
+| **Celebración** (solo Weekly anteriores al 30-nov) | lista numerada | Lo bueno de la semana; desde el 30-nov va en Postmoto · Bien |
 | **Resumen de la semana** (Weekly) | lista numerada | Ventas, leads y cumplimiento de hitos |
 | **Postmoto** (Weekly) | lista numerada, apartados Qué fue bien · Qué fue mal · Aprendizajes | De la semana anterior |
 | **Parking** | lista numerada, con subtítulos (Warm, Contenido…) | Temas aparcados: **pasan solos** a la siguiente reunión |
@@ -28,7 +28,7 @@ Además de las cuatro base, una reunión puede tener estas secciones (H1; catál
 Cada tipo tiene su **plantilla** (`plantilla` en `tipos.json`): qué secciones lleva y en qué orden, los apartados y los **puntos fijos** (líneas sin persona, iguales en cada reunión, con enlace si lo tienen: embudo → CRM, rocas → Planeación). Lo que va antes del primer H1 («Plaud grabando») es una casilla suelta: no se arrastra ni es tarea de nadie.
 
 - **Daily:** Plaud grabando · Revisar · Temas (Puntos fijos: embudo, rocas · Temas nuevos) · Parking · Siguientes pasos · Aparcados y mejoras.
-- **Weekly:** Plaud grabando · Celebración · Resumen de la semana · Postmoto · y lo mismo que la Daily (más el punto fijo «Cuántos vídeos salieron»).
+- **Weekly:** Plaud grabando · Resumen de la semana · Postmoto · y lo mismo que la Daily (más el punto fijo «Cuántos vídeos salieron»).
 - **Daily de producto y redes:** las cuatro base y Parking. La de producto lleva además los puntos fijos «Revisar oferta» (desde el 26-nov; antes iba en la Daily 6G) y, al final, «Pedro - Revisar tus tareas».
 
 **Informar es opcional** (desde el 13-nov-2026): la Daily y la Weekly no la llevan, como la plantilla de Santi. Una página está en formato nuevo si tiene Revisar, Temas y Siguientes pasos.
@@ -62,7 +62,7 @@ Una casilla pasada o aparcada en Revisar no es una tarea hecha: es el rastro de 
 
 ## Plantilla de la Weekly (desde el 16-nov-2026)
 
-Casillas de inicio: Plaud grabando · Roles (por defecto «Pedro presenta · Santi temas · Pablo siguientes pasos»; se edita) y, solo en la Weekly, Prework 5 min (desde el 19-nov no hay prework en las dailies). Luego Celebración · Resumen de la semana (datos fijos con enlace: CRM, rocas, cumplimiento y vídeos, y arriba el % de to-dos y de temas por persona de la semana anterior) · Postmoto (Bien · Mal · Aprendizaje · Mejora; en la web, cada apartado con su propia línea para apuntar) · **Nueva semana** (rocas de esta semana) · Revisar · Temas · Parking · Siguientes pasos · Aparcados. La Daily, Plaud y roles; producto («Pedro presenta · Santi siguientes pasos») y redes («Pablo presenta · Santi siguientes pasos»), Plaud y roles; la Weekly, además, prework.
+Casillas de inicio: Plaud grabando · Roles (por defecto «Pedro presenta · Santi temas · Pablo siguientes pasos»; se edita) y, solo en la Weekly, Prework 5 min (desde el 19-nov no hay prework en las dailies). Luego Resumen de la semana (datos fijos con enlace: CRM, rocas, cumplimiento y vídeos, y arriba el % de to-dos y de temas por persona de la semana anterior) · Postmoto (Bien · Mal · Aprendizaje · Mejora; en la web, cada apartado con su propia línea para apuntar) · **Nueva semana** (rocas de esta semana) · Revisar · Temas · Parking · Siguientes pasos · Aparcados. La Daily, Plaud y roles; producto («Pedro presenta · Santi siguientes pasos») y redes («Pablo presenta · Santi siguientes pasos»), Plaud y roles; la Weekly, además, prework.
 
 ## Reuniones recurrentes
 
