@@ -1,0 +1,8 @@
+{
+  "name": "6g-skills",
+  "owner": { "name": "6 Grados" },
+  "metadata": { "description": "Mods de Claude Code de 6 Grados." },
+  "plugins": [
+    { "name": "cerrar-chat", "source": "./cerrar-chat", "description": "Botón «Cerrar chat» encima del cuadro de escribir y skill «cerrar»: guarda lo aprendido y saca el chat de ACTIVOS." }
+  ]
+}
