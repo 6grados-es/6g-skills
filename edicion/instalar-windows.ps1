@@ -9,7 +9,7 @@
 # con tu cuenta de GitHub (es privada: 6 Grados te tiene que haber dado acceso) y la abre en el navegador.
 # Al poner al dia cambia solo la app: tus videos (datos), tu cerebro (cerebro) y lo que hayas anadido a la biblioteca no se tocan.
 # En Windows la app hace corte y edicion. Lo que necesita el entorno de vision (texto detras de la persona, juez de la cara)
-# y los formatos de Pablo son, por ahora, solo de Mac: la app lo dice y sigue sin ello.
+# y los formatos de video del equipo son, por ahora, solo de Mac: la app lo dice y sigue sin ello.
 param([string]$Destino = $env:EDICION_DESTINO, [switch]$SinAbrir)
 
 $ErrorActionPreference = 'Stop'
@@ -31,8 +31,10 @@ function Refrescar-Path {
 }
 
 # Instala con winget si la orden no esta.
+$script:Instalado = $false
 function Poner($orden, $id, $nombre) {
   if (Hay $orden) { Ok $nombre; return $true }
+  $script:Instalado = $true
   if (-not (Hay 'winget')) { Mal "Falta $nombre y no hay winget. Instala 'Instalador de aplicacion' desde la Microsoft Store y repite."; return $false }
   Write-Host "  ... instalando $nombre (puede tardar unos minutos)"
   & winget install --id $id -e --silent --accept-package-agreements --accept-source-agreements | Out-Null
@@ -48,24 +50,32 @@ function Bajar-De-GitHub($ruta, $salida) {
   Invoke-WebRequest -Uri "https://api.github.com/$ruta" -Headers @{ Authorization = "Bearer $token"; 'User-Agent' = '6g-edicion-instalador' } -OutFile $salida -UseBasicParsing
 }
 
-# Baja una rama del repo como zip y devuelve la carpeta descomprimida.
+# Baja una rama del repo como zip (en una ruta corta) y devuelve la ruta del zip.
 function Bajar-Rama($rama, $tmp) {
-  $zip = Join-Path $tmp "$rama.zip"; $dir = Join-Path $tmp $rama
+  $zip = Join-Path $tmp "$rama.zip"
   Bajar-De-GitHub "repos/$Repo/zipball/$rama" $zip
-  Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
-  return (Get-ChildItem -LiteralPath $dir -Directory | Select-Object -First 1).FullName
+  return $zip
 }
 
-# Copia solo lo que no exista ya (para la biblioteca: lo tuyo no se pisa).
-function Copiar-Sin-Pisar($desde, $hasta) {
-  Get-ChildItem -LiteralPath $desde -Recurse -Force -File | ForEach-Object {
-    $rel = $_.FullName.Substring($desde.Length).TrimStart('\', '/')
-    $dest = Join-Path $hasta $rel
-    if (-not (Test-Path -LiteralPath $dest)) {
+# Descomprime un zip de GitHub directamente en su sitio, entrada a entrada, quitando la carpeta raiz del zip (sin carpeta
+# temporal: Windows corta las rutas en 260 caracteres y la musica tiene nombres largos). -SoloNuevos no pisa lo que ya existe;
+# -Saltar son carpetas de arriba que no se tocan (datos, cerebro, biblioteca). Devuelve cuantos archivos ha escrito.
+function Extraer-Zip($zip, $hasta, [switch]$SoloNuevos, [string[]]$Saltar = @()) {
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $z = [IO.Compression.ZipFile]::OpenRead($zip); $n = 0
+  try {
+    foreach ($e in $z.Entries) {
+      $partes = $e.FullName -split '/', 2
+      if ($partes.Count -lt 2 -or -not $partes[1] -or $e.FullName.EndsWith('/')) { continue }
+      $rel = $partes[1]
+      if ($Saltar -contains ($rel -split '/', 2)[0]) { continue }
+      $dest = Join-Path $hasta ($rel -replace '/', [IO.Path]::DirectorySeparatorChar)
+      if ($SoloNuevos -and (Test-Path -LiteralPath $dest)) { continue }
       New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
-      Copy-Item -LiteralPath $_.FullName -Destination $dest
+      [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true); $n++
     }
-  }
+  } finally { $z.Dispose() }
+  return $n
 }
 
 function Instalar-Edicion {
@@ -99,24 +109,23 @@ function Instalar-Edicion {
   }
   Ok "GitHub ($usuario) con acceso a la app"
 
-  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('6g-edicion-' + [Guid]::NewGuid().ToString('N'))
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('6g-' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
   New-Item -ItemType Directory -Path $tmp | Out-Null
   try {
     # 3. La app, copiada encima; datos, cerebro y biblioteca no vienen en ella y no se tocan.
     Write-Host '  Bajando la app...'
     try { $app = Bajar-Rama 'main' $tmp } catch { Mal 'No he podido bajar la app. Mira si tienes internet y repite.'; return 1 }
-    if (-not (Test-Path -LiteralPath (Join-Path $app 'servidor.mjs'))) { Mal 'La descarga no trae la app. Avisa a 6 Grados (hola@6grados.es).'; return 1 }
     $actualiza = Test-Path -LiteralPath $Destino
     New-Item -ItemType Directory -Path $Destino -Force | Out-Null
-    Get-ChildItem -LiteralPath $app -Force | Where-Object { $_.Name -notin 'datos', 'cerebro', 'biblioteca' } |
-      Copy-Item -Destination $Destino -Recurse -Force
+    $n = Extraer-Zip $app $Destino -Saltar 'datos', 'cerebro', 'biblioteca'
+    if (-not $n -or -not (Test-Path -LiteralPath (Join-Path $Destino 'servidor.mjs'))) { Mal 'La descarga no trae la app. Avisa a 6 Grados (hola@6grados.es).'; return 1 }
     if ($actualiza) { Ok "app puesta al dia en $Destino (tus videos y tu cerebro, intactos)" } else { Ok "app en $Destino" }
 
     # 4. Cerebro (solo la primera vez: luego es tuyo) y biblioteca (solo lo nuevo).
     $cerebro = Join-Path $Destino 'cerebro'
     if (Test-Path -LiteralPath $cerebro) { Ok 'cerebro (el tuyo, no se toca)' }
-    else { try { Copy-Item -LiteralPath (Bajar-Rama 'cerebro' $tmp) -Destination $cerebro -Recurse; Ok 'cerebro' } catch { Aviso 'no he podido bajar el cerebro; repite el instalador mas tarde' } }
-    try { Copiar-Sin-Pisar (Bajar-Rama 'biblioteca' $tmp) (Join-Path $Destino 'biblioteca'); Ok 'biblioteca' } catch { Aviso 'no he podido bajar la biblioteca; repite el instalador mas tarde' }
+    else { try { $null = Extraer-Zip (Bajar-Rama 'cerebro' $tmp) $cerebro; Ok 'cerebro' } catch { Aviso "no he podido poner el cerebro ($($_.Exception.Message)); repite el instalador mas tarde" } }
+    try { $null = Extraer-Zip (Bajar-Rama 'biblioteca' $tmp) (Join-Path $Destino 'biblioteca') -SoloNuevos; Ok 'biblioteca' } catch { Aviso "no he podido poner la biblioteca ($($_.Exception.Message)); repite el instalador mas tarde" }
 
     # 5. whisper (transcribir): el binario oficial de whisper.cpp para Windows, en tu carpeta de programas.
     if ((Hay 'whisper-cli') -or (Hay 'whisper-cpp')) { Ok 'whisper' }
@@ -133,7 +142,7 @@ function Instalar-Edicion {
       if (-not $exe) { Mal 'El zip de whisper no trae whisper-cli.exe. Avisa a 6 Grados (hola@6grados.es).'; return 1 }
       $u = [Environment]::GetEnvironmentVariable('Path', 'User')
       if (-not $u -or ($u -split ';') -notcontains $exe.DirectoryName) { [Environment]::SetEnvironmentVariable('Path', ((@($u, $exe.DirectoryName) | Where-Object { $_ }) -join ';'), 'User') }
-      Refrescar-Path
+      Refrescar-Path; $script:Instalado = $true
       Ok 'whisper'
     }
 
@@ -168,6 +177,7 @@ function Instalar-Edicion {
   }
 
   Write-Host ''
+  if ($script:Instalado) { Aviso 'He instalado programas nuevos: cierra la app de Claude del todo y vuelve a abrirla para que los encuentre.' }
   Write-Host 'Siguientes pasos:'
   Write-Host "  1. En la app de Claude, pestana Code, abre la carpeta $Destino como carpeta de trabajo."
   Write-Host '  2. Pidele: "Lee CLAUDE.md y dime como empiezo un video".'
