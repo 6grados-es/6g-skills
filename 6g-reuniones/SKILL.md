@@ -71,6 +71,7 @@ Lee `formato.md` antes de la primera escritura de la sesión.
 | «cómo vamos de cumplimiento», «qué porcentaje cumplimos» | CUMPLIMIENTO | `cumplimiento [--semanas 4]` (la semana de la Weekly: `--semanas 1 --hasta <domingo anterior>`) |
 | «quita X», «borra la línea X» | QUITAR | `quitar producto "X"` |
 | «corrige X por Y» | EDITAR | `editar producto "X" "Y"` |
+| «qué pone en el cuerpo de X», «apunta en el cuerpo de X…», «ponle de cuerpo…» | CUERPO | `cuerpo producto "X"` (leer) · `cuerpo producto "X" --poner "párrafo\n- viñeta"` o `--archivo f.md` (sustituye; `--poner ""` lo vacía) |
 | «eso es de Santi», «pásale X a Pablo» | ASIGNAR | `asignar producto "X" santi` |
 | «ya hemos visto X», «el punto 2 está visto» | VISTO | `visto producto "X"` (`--no` para quitarlo) |
 | «qué tareas tengo», «qué to-dos tiene Santi» | CONSULTAR | `todos santi` |
@@ -180,6 +181,7 @@ Solo en la **reunión de trabajo** (la de hoy o una futura); en una pasada, dilo
 - **Fecha** (`fecha … F`): corrige el día de un paso de «Siguientes pasos» de la reunión de hoy. Lo que ya está en «Revisar» solo cambia de fecha con ↓.
 - **Quitar**: la línea va a la papelera (se puede recuperar desde la web, con «Deshacer», en el momento). Confirma antes si no es una línea que acabes de escribir tú.
 - **Editar**: corrige el texto (sin límite de palabras); el Detalle se queda.
+- **Cuerpo** (`cuerpo …`): el cuerpo de un tema ES su Detalle (no hay dos cosas): un párrafo por línea, «- » delante = viñeta, «1. » = lista numerada. En la web se despliega con «Cuerpo», se escribe pulsando en él y se guarda solo. `--poner` lo sustituye entero: para añadir, léelo antes y manda lo de antes más lo nuevo. Vale en cualquier reunión y llega a las copias del tema en las siguientes.
 
 ### ASIGNAR · VISTO
 
