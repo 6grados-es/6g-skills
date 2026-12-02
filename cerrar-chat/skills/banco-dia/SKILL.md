@@ -39,7 +39,7 @@ Para saber de qué iba, usa `detalle.json` (el arranque de los mensajes de la pe
 Las reglas para contar (mecanismos A, B, C, D y P, tarifas sin IA, topes) están en `references/reglas.md`: léelas antes de la primera fila. Lo más importante:
 - Cada fila es de un día y solo cuenta **lo que salió ese día**. Lo que está en `ya_contado_antes` ya está contado: si el chat siguió con lo mismo, cuenta solo lo nuevo.
 - Si un chat hizo varias cosas, varias filas con `parte` (fracciones que suman 1).
-- `sin_ia_h` en horas, una sola cifra (un profesional competente que ya sabe hacerlo), por el resultado (unidades × tarifa, cada tipo de cosa con la suya), nunca como múltiplo del rato con Claude.
+- `sin_ia_h` en horas, una sola cifra (un profesional competente que ya sabe hacerlo), por el resultado, estimado paso a paso como lo presupuestaría un profesional de ese oficio; las tarifas de `reglas.md` son una orientación, no una tabla cerrada. Nunca como múltiplo del rato con Claude.
 - `sistemas`: las skills o apps de la persona que trabajaron en la fila (salen de `skills` en `trabajo.json`). Si una hizo el trabajo principal, la fila es D.
 - Las sesiones automáticas de `trabajo.json` (`automaticas`) son usos D solo si dejaron un resultado con fecha de ese día (un fichero, un correo, una fila). Sin evidencia, nada.
 

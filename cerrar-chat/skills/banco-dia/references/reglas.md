@@ -18,7 +18,9 @@ Chats de menos de 10 minutos sin resultado propio: júntalos en una fila «Consu
 
 ## Tarifas
 
-Sin IA, tiempo de un profesional competente (una cifra por unidad):
+Cómo se estima: cuenta las unidades del resultado y estima tú, como un jefe de ese oficio al presupuestar, qué profesional lo haría y en qué pasos (entender el encargo, preparar, hacer, revisar, entregar), sumando lo que le lleva cada paso a alguien que ya sabe. Vale para cualquier tarea, esté o no en esta lista. Las tarifas son una orientación para que la cifra sea coherente, no una tabla cerrada: si tu estimación razonada sale distinta, manda la tuya, con los pasos en «supuesto». En las filas más grandes, estima otra vez a ciegas (solo con lo que salió); si se separan más del 50 %, la media y confianza media o baja.
+
+Orientación por unidad (profesional competente):
 - Correo o WhatsApp de trabajo: 10 min · correo delicado (propuesta, reclamación): 30 min
 - Evento de calendario, alta en un formulario, dato cambiado en una ficha: 5 min
 - Buscar un dato en correo, banco, WhatsApp o Drive: 10 min
