@@ -12,7 +12,7 @@ D · Usar un sistema: el trabajo que hizo un sistema mío (una skill, una app, u
 P · Poner a punto Claude mismo (conectores, permisos, memoria, ajustes, aprender a usarlo, arreglar un fallo de Claude): es inversión, ahorro 0; se enseña su tiempo aparte. Lo que construye una herramienta para mi trabajo (un panel, una app, un botón o un mod que uso a diario) NO es P: es C.
 Lo personal (compras, viajes, papeleo propio, ocio) va en A o B con la actividad «Gestiones personales»: también ahorra, pero se enseña en su propia línea.
 Si dudas entre A y B, da igual para la cifra: elige y sigue.
-El ahorro de una fila nunca es negativo. Tope: lo de A (sin las gestiones personales) no puede pasar de 45 h sin IA por semana; si pasa, recorta el «sin IA» de cada fila de A en proporción y dilo. C y B no tienen tope.
+El ahorro de una fila nunca es negativo. Tope: lo de A (sin las gestiones personales) no puede pasar de 45 h sin IA por semana natural (de lunes a domingo). No lo apliques tú: manda cada fila con su «sin IA» tal cual; el banco agrupa A por semana al sumar y, si pasa de 45 h, recorta todas las filas de A de esa semana en proporción y lo dice en el recibo. B, C y D no tienen tope.
 Un subchat (un chat que lanzó otro chat) cuenta su propio resultado; el chat que lo lanzó no lo cuenta otra vez. Si una fila da más de 20 veces su rato contigo, comprueba que el resultado se ve (fichero, commit, carpeta nueva); si no se ve, cuenta solo lo que se ve y pon confianza baja.
 Chats de menos de 10 minutos sin resultado propio: júntalos en una fila «Consultas cortas» (mecanismo A, 5 min sin IA cada una) o «Ajustes cortos» (P).
 

@@ -148,30 +148,59 @@ if (cmd === 'enviar') {
   const fin = (ok, msg) => { try { fs.rmSync(F('.en-marcha')); } catch {} ; salir(msg, ok ? 0 : 1); };
   const cola = () => { fs.mkdirSync(F('cola'), { recursive: true }); fs.copyFileSync(F('envio.json'), F(`cola/envio-${Date.now()}.json`)); };
   if (!clave || !base) { cola(); fin(false, 'Sin clave o sin dirección del banco: lo dejo guardado en cola/ y lo enviará la próxima pasada.'); }
+  // Qué se reintenta y qué no. Solo se reintenta lo que puede arreglarse esperando: sin red, un 5xx (servidor caído) y, por ser «prueba
+  // luego», el 408 y el 429. Una respuesta 4xx (el JSON no vale, la clave no vale…) o con `reintentar:false` NO se reintenta: mandar
+  // lo mismo da lo mismo, y en la cola se quedaría para siempre. Ese lote pasa a rechazados/ con el motivo y se dice en el cierre.
+  const sinRemedio = (status, j) => j?.reintentar === false || (status >= 400 && status < 500 && status !== 408 && status !== 429);
+  const sinClave = (t) => (clave ? String(t).split(clave).join('«clave»') : String(t)); // el motivo nunca lleva la clave
+  const rechazados = [];
+  const rechazar = (nombre, status, j) => {
+    const motivo = sinClave([j?.error, ...(Array.isArray(j?.errores) ? j.errores : [])].filter(Boolean).join(' · ') || `respuesta ${status}`).slice(0, 700);
+    const fichero = nombre.startsWith('cola/') ? path.basename(nombre) : `envio-${Date.now()}.json`;
+    fs.mkdirSync(F('rechazados'), { recursive: true });
+    if (nombre.startsWith('cola/')) fs.renameSync(F(nombre), F(`rechazados/${fichero}`)); else fs.copyFileSync(F('envio.json'), F(`rechazados/${fichero}`));
+    escribir(`rechazados/${fichero.replace(/\.json$/, '')}.motivo.json`, { rechazado: new Date().toISOString(), estado: status, reintentar: j?.reintentar ?? null, motivo });
+    rechazados.push({ fichero, status, motivo });
+  };
   // Primero lo que quedó en cola de pasadas anteriores, después lo de hoy. El servidor reemplaza por clave: repetir no suma.
   const lotes = fs.existsSync(F('cola')) ? fs.readdirSync(F('cola')).sort().map((n) => ['cola/' + n, leer('cola/' + n)]) : [];
   lotes.push(['envio.json', env]);
-  let fallos = 0;
+  let fallos = 0, enviados = 0;
   for (const [nombre, lote] of lotes) {
     if (!lote?.filas?.length && !lote?.usos?.length) { if (nombre.startsWith('cola/')) fs.rmSync(F(nombre)); continue; }
-    try {
-      const r = await fetch(`${base}/api/horas`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...lote, clave }) });
-      if (!r.ok) throw new Error(`respuesta ${r.status}`);
+    let r;
+    try { r = await fetch(`${base}/api/horas`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...lote, clave }) }); }
+    catch (e) { // sin red: se reintenta en la próxima pasada
+      fallos++;
+      if (nombre === 'envio.json') cola();
+      console.log(`No se pudo enviar (${e.message}): queda en cola/ para la próxima pasada.`);
+      continue;
+    }
+    const j = await r.json().catch(() => null);
+    if (r.ok) {
       const ahora = new Date().toISOString();
-      for (const f of lote.filas) {
+      for (const f of lote.filas || []) {
         estado.enviados[`${f.sesion}|${f.dia}`] = { fuente: f.fuente, en: ahora };
         if (!estado.enviado_hasta || f.dia > estado.enviado_hasta) estado.enviado_hasta = f.dia;
       }
       if (lote.hasta && (!estado.enviado_hasta || lote.hasta > estado.enviado_hasta)) estado.enviado_hasta = lote.hasta;
       if (nombre.startsWith('cola/')) fs.rmSync(F(nombre));
-    } catch (e) {
+      enviados++;
+    } else if (sinRemedio(r.status, j)) {
+      rechazar(nombre, r.status, j); // sus días no se dan por enviados: no entran en estado.enviados
+      console.log(`El banco ha rechazado un lote (respuesta ${r.status}) y no se reintenta: ${rechazados[rechazados.length - 1].motivo}`);
+    } else {
       fallos++;
       if (nombre === 'envio.json') cola();
-      console.log(`No se pudo enviar (${e.message}): queda en cola/ para la próxima pasada.`);
+      console.log(`No se pudo enviar (respuesta ${r.status}): queda en cola/ para la próxima pasada.`);
     }
   }
   escribir('estado.json', estado);
-  fin(fallos === 0, fallos ? `Enviado con ${fallos} lote(s) en cola.` : `Enviado hasta el ${estado.enviado_hasta}.`);
+  const dicho = [];
+  if (enviados) dicho.push(`Enviado hasta el ${estado.enviado_hasta}`);
+  if (fallos) dicho.push(`${fallos} lote(s) en cola (sin red o servidor caído: se mandan en la próxima pasada)`);
+  if (rechazados.length) dicho.push(`${rechazados.length} lote(s) RECHAZADO(S) por el banco, guardados en rechazados/ con su motivo y sin reintentar (${rechazados.map((x) => `${x.fichero}: ${x.status}, ${x.motivo}`).join(' | ')}). Si se arregla la causa, se pasan de rechazados/ a cola/ para mandarlos`);
+  fin(!fallos && !rechazados.length, dicho.length ? dicho.join('. ') + '.' : `Enviado hasta el ${estado.enviado_hasta}.`);
 }
 
 salir('Uso: node banco.mjs primer-dia | pendientes --medida medida.json [--desde AAAA-MM-DD] | montar | enviar', 2);

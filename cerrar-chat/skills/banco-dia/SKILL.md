@@ -58,10 +58,10 @@ node <scripts>/banco.mjs montar
 node <scripts>/banco.mjs enviar
 ```
 
-`montar` pone los minutos (siempre los medidos, por la parte de cada fila), escribe `dias/<día>.json` y `dias/<día>.md`, apunta en `registro.jsonl` lo que describiste (fuente «rutina») y deja `envio.json`. `enviar` lo manda al banco. El banco guarda cada fila por chat y día y la reemplaza si llega otra vez: reenviar no suma. Si falla (sin internet, servidor caído), queda en `cola/` y se manda en la siguiente pasada. No lo reintentes en bucle.
+`montar` pone los minutos (siempre los medidos, por la parte de cada fila), escribe `dias/<día>.json` y `dias/<día>.md`, apunta en `registro.jsonl` lo que describiste (fuente «rutina») y deja `envio.json`. `enviar` lo manda al banco. El banco guarda cada fila por chat y día y la reemplaza si llega otra vez: reenviar no suma. Si falla por algo que se arregla esperando (sin internet, servidor caído), queda en `cola/` y se manda en la siguiente pasada. Si el banco lo rechaza (una respuesta 4xx o con `reintentar:false`: el JSON no vale, la clave no vale…), `enviar` NO lo reintenta: el lote pasa de `cola/` a `rechazados/` con su motivo (`<lote>.motivo.json`) y lo dice. Si el motivo son las filas que acabas de describir, corrige `descripciones.json` y repite `montar` y `enviar` una sola vez; no devuelvas nada de `rechazados/` a `cola/` sin haber arreglado la causa. No lo reintentes en bucle.
 
 Al acabar borra `detalle.json`, `medida.json`, `trabajo.json` y `descripciones.json`.
 
 ## 5. Cierre
 
-Una o dos líneas: qué días se contaron, cuántos chats (y cuántos sin cerrar), las horas con Claude y las ahorradas, y si algo quedó en cola. Nada más: nadie lo está leyendo en directo.
+Una o dos líneas: qué días se contaron, cuántos chats (y cuántos sin cerrar), las horas con Claude y las ahorradas, y si algo quedó en cola o el banco lo rechazó (con el motivo, en una frase). Nada más: nadie lo está leyendo en directo.
