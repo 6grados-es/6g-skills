@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""medir.py · Banco de horas de 6 Grados (versión 3).
+"""medir.py · Banco de horas de 6 Grados (versión 4).
 
 Mide, en este ordenador y sin enviar nada a ningún sitio, cuánto tiempo has trabajado con Claude Code
 a partir de los registros que Claude guarda en tu equipo (~/.claude/projects/**/*.jsonl).
@@ -33,6 +33,31 @@ commit de git; si no es un repo, fecha de creación de la carpeta; null si no ex
     `~` en vez de tu carpeta de usuario) para poder abrirlos y contar lo que hay dentro (diapositivas, páginas...).
     No entran ficheros de rutas o palabras excluidas. En el detalle, cada sesión es `{"mensajes": [[hora, arranque]...],
     "ficheros": [[ruta, veces]...]}`.
+  · `por_dia` (versión 4, en cada sesión de la medida) = `{"AAAA-MM-DD": {...}}`: lo de ESA sesión en ESE día local, solo
+    cifras (nunca texto). Solo salen los días en que la sesión hizo algo (todo a cero no sale). Campos, en este orden:
+      presencia_min      lo mismo que `dias` de la sesión, con el reparto entre chats a la vez (sin el corte de 6 s de `dias`).
+      reloj_min          minutos en que la sesión estuvo en marcha ese día, con el MISMO reparto (cada minuto en marcha se reparte a
+                         partes iguales entre los chats que están en marcha a la vez): sumados todos los chats dan el `reloj_min` del día.
+                         No es el `reloj_min` de la sesión entera (ese es el propio, sin repartir).
+      escribir_min       el rato de la sesión que acaba en un mensaje tuyo, con el mismo reparto: sumados dan el `escribir_min` del día.
+      reloj_propio_min   minutos en que ESTA sesión estuvo en marcha ese día, SIN repartir (dos chats a la vez suman más que el día).
+      presencia_propia_min  la presencia de ESTA sesión ese día (sus minutos a menos de <hueco> de un mensaje tuyo), SIN repartir.
+      claude_solo_min    max(0, reloj_propio_min − presencia_propia_min) calculado sobre los segundos: Claude trabajando en ESTA
+                         sesión sin ti delante. Es de la sesión sola: con chats a la vez, sumados dan más que reloj − presencia del día.
+      mensajes           mensajes escritos por ti (los mismos que `mensajes` del día).
+      caracteres         suma de caracteres (puntos de código) de lo que escribiste, sin espacios en los extremos de cada mensaje.
+      palabras           suma de palabras (`str.split()`, partido por espacios) de lo mismo.
+                         Solo cuenta TU texto: no resultados de herramientas, ni mensajes de sistema o «meta», ni comandos con
+                         <command-name>, ni lo que pegan los ganchos (<system-reminder>…</system-reminder>, <user-prompt-submit-hook>…).
+      primera_hora       «HH:MM» local de tu primer mensaje ese día (null si ese día no escribiste).
+      ultima_hora        «HH:MM» local de tu último mensaje ese día (null si no escribiste).
+      horas              {"HH": presencia_min} de esa sesión ese día, solo las horas con algo (la suma puede diferir 0,1 de presencia_min por redondeos).
+      herramientas       usos de herramientas de Claude ese día.
+      agentes            lanzamientos de subagentes (Agent o Task) ese día.
+      commits            órdenes `git commit` ese día.
+      despliegues        despliegues (vercel --prod, desplegar.sh, publicar-6g.sh) ese día.
+      ficheros_escritos  número de ficheros DISTINTOS escritos (Write, Edit, MultiEdit, NotebookEdit) ese día.
+                         Estos cinco últimos se cuentan en el día de la respuesta de Claude que los hizo.
 
 Subcomando `entrega`: con la medida (banco-medida.json) y las tareas de una semana ya cerradas (banco-tareas.json) monta,
 sin red y sin tocar nada más, el JSON que se manda al banco (banco-envio.json) y enseña por pantalla una tabla para la
@@ -40,7 +65,7 @@ persona (nunca la clave). Las cuentas son las de montar.py: el Claude del client
 """
 import os, sys, re, json, glob, time, argparse, subprocess, collections, datetime as dt
 
-VERSION = 3
+VERSION = 4
 HOME = os.path.expanduser('~')
 
 
@@ -142,6 +167,27 @@ def texto_de(c):
     return ''
 
 
+# Lo que escribió la persona en un mensaje (para contar caracteres y palabras, nunca para guardarlo): como texto_de, pero sin los
+# bloques de texto de sistema (los que pega un gancho) ni los <system-reminder>…</system-reminder> pegados dentro del texto.
+RX_HOOK = re.compile(r'<(system-reminder|user-prompt-submit-hook)>.*?</\1>', re.S)
+
+
+def texto_persona(c):
+    s = ''
+    if isinstance(c, str):
+        s = c
+    elif isinstance(c, list):
+        partes = []
+        for b in c:
+            if isinstance(b, dict) and b.get('type') == 'text':
+                x = b.get('text', '')
+                x = x if isinstance(x, str) else str(x)
+                if not x.lstrip().startswith(SISTEMA):
+                    partes.append(x)
+        s = ' '.join(partes)
+    return RX_HOOK.sub('', s).strip()
+
+
 def clase_origen(o):
     return o.get('kind') if isinstance(o, dict) else o
 
@@ -168,7 +214,27 @@ def con_tilde(ruta):
 def nueva():
     return dict(ev=[], hum=[], ent=None, cwd=None, titulo=None, privada=False, msgs=collections.Counter(),
                 resp=set(), tools=0, frases=[], skills=collections.Counter(), agentes=0, escritos=collections.Counter(),
-                escritos_reales={}, ficheros=collections.Counter(), commits=0, despliegues=0, sin_origen=[], con_origen=False)
+                escritos_reales={}, ficheros=collections.Counter(), commits=0, despliegues=0, sin_origen=[], con_origen=False, pd={})
+
+
+def reg_dia(s, dia):
+    """Lo de cada día de una sesión (para `por_dia`): usos de herramientas y lo que escribió la persona."""
+    r = s['pd'].get(dia)
+    if r is None:
+        r = s['pd'][dia] = dict(tools=0, agentes=0, commits=0, desp=0, ficheros=set(), car=0, pal=0, primera=None, ultima=None)
+    return r
+
+
+def anota_mensaje(s, dia, t, car, pal):
+    """Un mensaje escrito por la persona: lo cuenta en `msgs` y en su día."""
+    s['msgs'][dia] += 1
+    r = reg_dia(s, dia)
+    r['car'] += car
+    r['pal'] += pal
+    if r['primera'] is None or t < r['primera']:
+        r['primera'] = t
+    if r['ultima'] is None or t > r['ultima']:
+        r['ultima'] = t
 
 
 def leer(raiz, t0, rutas_fuera, rx_fuera):
@@ -255,6 +321,7 @@ def leer(raiz, t0, rutas_fuera, rx_fuera):
                         s['privada'] = True
                 humano = False
                 dia = dia_de(t)
+                car = pal = 0  # lo escrito por la persona en este mensaje (solo cifras)
                 if typ == 'user':
                     m = d.get('message') or {}
                     c = m.get('content')
@@ -265,10 +332,13 @@ def leer(raiz, t0, rutas_fuera, rx_fuera):
                             org = clase_origen(d.get('origin'))
                             if 'origin' in d:
                                 s['con_origen'] = True
+                            if org == 'human' or org is None:
+                                tp = texto_persona(c)
+                                car, pal = len(tp), len(tp.split())
                             if org == 'human':
                                 humano = True
                             elif org is None:
-                                s['sin_origen'].append((t, dia))
+                                s['sin_origen'].append((t, dia, car, pal))
                             if (humano or org is None) and priv(txt):
                                 s['privada'] = True
                             if humano or org is None:
@@ -277,17 +347,23 @@ def leer(raiz, t0, rutas_fuera, rx_fuera):
                     m = d.get('message') or {}
                     if m.get('model') and m.get('model') != '<synthetic>':
                         s['resp'].add(m.get('id') or u)
+                    rd = None  # lo de este día en la sesión, solo si hay herramientas
                     for b in (m.get('content') or []):
                         if isinstance(b, dict) and b.get('type') == 'tool_use':
                             nm = b.get('name') or '?'
                             inp = b.get('input') or {}
                             s['tools'] += 1
+                            if rd is None:
+                                rd = reg_dia(s, dia)
+                            rd['tools'] += 1
                             fp = inp.get('file_path') or inp.get('path') or inp.get('notebook_path') or ''
                             if nm == 'Skill':
                                 s['skills'][str(inp.get('skill'))] += 1
                             elif nm in ('Agent', 'Task'):
                                 s['agentes'] += 1
+                                rd['agentes'] += 1
                             elif nm in ESCRIBEN and fp:
+                                rd['ficheros'].add(str(fp))
                                 d_real = os.path.dirname(str(fp))
                                 k_corta = corta(d_real, 5)
                                 s['escritos'][k_corta] += 1
@@ -298,6 +374,8 @@ def leer(raiz, t0, rutas_fuera, rx_fuera):
                                 cm = str(inp.get('command') or '')
                                 s['commits'] += bool(RX_COMMIT.search(cm))
                                 s['despliegues'] += bool(RX_DEPLOY.search(cm))
+                                rd['commits'] += bool(RX_COMMIT.search(cm))
+                                rd['desp'] += bool(RX_DEPLOY.search(cm))
                                 if any(x in cm.lower() for x in rutas_fuera):
                                     s['privada'] = True
                             if fp and any(x in str(fp).lower().replace('\\', '/') for x in rutas_fuera):
@@ -310,19 +388,21 @@ def leer(raiz, t0, rutas_fuera, rx_fuera):
                         if priv(json.dumps(a, ensure_ascii=False)[:4000]):
                             s['privada'] = True
                         s['frases'].append((t, frase(texto_de(a.get('prompt')))))
+                        tp = texto_persona(a.get('prompt'))
+                        car, pal = len(tp), len(tp.split())
                     else:
                         continue
                 if humano:
                     s['hum'].append(t)
-                    s['msgs'][dia] += 1
+                    anota_mensaje(s, dia, t, car, pal)
                 s['ev'].append((t, 'U' if humano else 'C'))
     # sesiones de terminal o editor (no marcan el origen): el texto sin marca es del usuario
     for s in S.values():
         if not s['hum'] and not s['con_origen'] and s['ent'] in INTERACTIVAS and s['sin_origen']:
-            marcas = {t for t, _ in s['sin_origen']}
-            for t, dia in s['sin_origen']:
+            marcas = {x[0] for x in s['sin_origen']}
+            for t, dia, car, pal in s['sin_origen']:
                 s['hum'].append(t)
-                s['msgs'][dia] += 1
+                anota_mensaje(s, dia, t, car, pal)
             s['ev'] = [(t, 'U' if t in marcas else k) for t, k in s['ev']]
         if priv(s['titulo'] or ''):
             s['privada'] = True
@@ -407,8 +487,9 @@ def medir_sesion(s, gap):
     return reloj, pres, escr, ev
 
 
-def repartir(pres_por_sesion):
-    """Barrido: cada tramo con k sesiones presentes da tramo/k a cada una. Devuelve por sesión y día, por día y hora."""
+def repartir(pres_por_sesion, horas_ses=None):
+    """Barrido: cada tramo con k sesiones presentes da tramo/k a cada una. Devuelve por sesión y día, por día y hora.
+    Si se pasa `horas_ses` (dict), se llena además con lo de cada sesión por día y hora: sid -> día -> 24 segundos."""
     marcas = []
     for sid, iv in pres_por_sesion.items():
         for a, b in iv:
@@ -433,7 +514,11 @@ def repartir(pres_por_sesion):
                     e = min(b, hora_siguiente(a))
                     if e <= a:
                         e = b
-                    por_hora[dia][dt.datetime.fromtimestamp(a).hour] += e - a
+                    hh = dt.datetime.fromtimestamp(a).hour
+                    por_hora[dia][hh] += e - a
+                    if horas_ses is not None:
+                        for x in activas:
+                            horas_ses.setdefault(x, {}).setdefault(dia, [0.0] * 24)[hh] += (e - a) / k
                     a = e
         if abre:
             activas.add(sid)
@@ -441,6 +526,62 @@ def repartir(pres_por_sesion):
             activas.discard(sid)
         prev = t
     return por_sesion, por_dia, por_hora, pico
+
+
+def por_dias(iv):
+    """Segundos de unos intervalos (disjuntos y ordenados) en cada día local."""
+    o = {}
+    for a, b in iv:
+        for dia, x, y in trocear_dias(a, b):
+            o[dia] = o.get(dia, 0) + (y - x)
+    return o
+
+
+def con_largo(iv):
+    """Sin los ratos de largo cero (dos eventos a la vez): en el barrido de `repartir` un rato que abre y cierra en el mismo instante
+    dejaría la sesión «presente» para siempre."""
+    return [x for x in iv if x[1] > x[0]]
+
+
+def escribir_sesion(ev, gap):
+    """Los ratos de cada sesión que acaban en un mensaje de la persona (fundidos): lo que se reparte para `escribir_min` de `por_dia`."""
+    return con_largo(fundir([(p[0], q[0]) for p, q in zip(ev, ev[1:]) if q[1] == 'U' and q[0] - p[0] < gap]))
+
+
+def por_dia_sesion(s, reloj_d, escr_d, ps, hs, reloj_p, pres_p):
+    """`por_dia` de una sesión: lo suyo en cada día local (solo cifras). `reloj_d`, `escr_d` y `ps` son su reloj, su escribir y su
+    presencia por día (segundos), los tres repartidos entre los chats a la vez como la presencia; `hs` su presencia repartida por
+    día y hora (segundos; dict o None); `reloj_p` y `pres_p` su reloj y su presencia por día SIN repartir (segundos)."""
+    m1 = lambda seg: round(seg / 60, 1)
+    dias = set(s['pd']) | set(s['msgs']) | set(ps) | set(reloj_d) | set(escr_d) | set(reloj_p) | set(pres_p)
+    hhmm = lambda t: dt.datetime.fromtimestamp(t).strftime('%H:%M')
+    out = {}
+    for dia in sorted(dias):
+        r = s['pd'].get(dia)
+        pres = ps.get(dia, 0)
+        rel = reloj_d.get(dia, 0)
+        rel_p = reloj_p.get(dia, 0)
+        pres_pr = pres_p.get(dia, 0)
+        horas = {}
+        hd = hs.get(dia) if hs else None
+        if hd:
+            for h in range(24):
+                v = m1(hd[h])
+                if v > 0:
+                    horas['%02d' % h] = v
+        e = dict(
+            presencia_min=m1(pres), reloj_min=m1(rel), escribir_min=m1(escr_d.get(dia, 0)), reloj_propio_min=m1(rel_p),
+            presencia_propia_min=m1(pres_pr), claude_solo_min=m1(max(0, rel_p - pres_pr)),
+            mensajes=s['msgs'].get(dia, 0), caracteres=r['car'] if r else 0, palabras=r['pal'] if r else 0,
+            primera_hora=hhmm(r['primera']) if r and r['primera'] is not None else None,
+            ultima_hora=hhmm(r['ultima']) if r and r['ultima'] is not None else None,
+            horas=horas, herramientas=r['tools'] if r else 0, agentes=r['agentes'] if r else 0, commits=r['commits'] if r else 0,
+            despliegues=r['desp'] if r else 0, ficheros_escritos=len(r['ficheros']) if r else 0)
+        if not any(e[k] for k in ('presencia_min', 'reloj_min', 'escribir_min', 'reloj_propio_min', 'presencia_propia_min', 'claude_solo_min',
+                                  'mensajes', 'herramientas', 'agentes', 'commits', 'despliegues', 'ficheros_escritos')):
+            continue
+        out[dia.isoformat()] = e
+    return out
 
 
 def main():
@@ -477,7 +618,11 @@ def main():
     autos = {sid: s for sid, s in S.items() if not s['hum'] and not s['privada'] and s['ev']}
 
     med = {sid: medir_sesion(s, gap) for sid, s in tuyas.items()}
-    por_sesion, por_dia, por_hora, pico = repartir({sid: m[1] for sid, m in med.items()})
+    horas_ses = {}
+    por_sesion, por_dia, por_hora, pico = repartir({sid: m[1] for sid, m in med.items()}, horas_ses)
+    # reloj y escribir de cada sesión, repartidos entre los chats a la vez igual que la presencia (para `por_dia`)
+    reloj_ses = repartir({sid: con_largo(m[0]) for sid, m in med.items()})[0]
+    escr_ses = repartir({sid: escribir_sesion(m[3], gap) for sid, m in med.items()})[0]
 
     reloj_dia = collections.Counter()
     for dia, x, y in (z for iv in [fundir([p for m in med.values() for p in m[0]])] for i in iv for z in trocear_dias(i[0], i[1])):
@@ -527,7 +672,9 @@ def main():
             dias={k.isoformat(): m1(v) for k, v in sorted(por_sesion[sid].items()) if v >= 6},
             skills=[k for k, _ in s['skills'].most_common(5)], agentes=s['agentes'],
             escritos=escr4, escritos_nacen=nacen, commits=s['commits'],
-            despliegues=s['despliegues'], resumen=(s['resumen'] or '')[:220] or None))
+            despliegues=s['despliegues'], resumen=(s['resumen'] or '')[:220] or None,
+            por_dia=por_dia_sesion(s, reloj_ses[sid], escr_ses[sid], por_sesion[sid], horas_ses.get(sid),
+                                   por_dias(med[sid][0]), por_dias(med[sid][1]))))
     sesiones.sort(key=lambda x: x['inicio'])
 
     grupos = collections.defaultdict(lambda: [0, 0.0, set(), collections.Counter()])

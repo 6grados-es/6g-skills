@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// medir.mjs · Banco de horas de 6 Grados (versión 3) · port a Node de medir.py, mismo JSON de salida.
+// medir.mjs · Banco de horas de 6 Grados (versión 4) · port a Node de medir.py, mismo JSON de salida.
 //
 // Mide, en este ordenador y sin enviar nada a ningún sitio, cuánto tiempo has trabajado con Claude Code
 // a partir de los registros que Claude guarda en tu equipo (~/.claude/projects/**/*.jsonl).
@@ -33,6 +33,31 @@
 //     `~` en vez de tu carpeta de usuario) para poder abrirlos y contar lo que hay dentro (diapositivas, páginas...).
 //     No entran ficheros de rutas o palabras excluidas. En el detalle, cada sesión es `{"mensajes": [[hora, arranque]...],
 //     "ficheros": [[ruta, veces]...]}`.
+//   · `por_dia` (versión 4, en cada sesión de la medida) = `{"AAAA-MM-DD": {...}}`: lo de ESA sesión en ESE día local, solo
+//     cifras (nunca texto). Solo salen los días en que la sesión hizo algo (todo a cero no sale). Campos, en este orden:
+//       presencia_min      lo mismo que `dias` de la sesión, con el reparto entre chats a la vez (sin el corte de 6 s de `dias`).
+//       reloj_min          minutos en que la sesión estuvo en marcha ese día, con el MISMO reparto (cada minuto en marcha se reparte a
+//                          partes iguales entre los chats que están en marcha a la vez): sumados todos los chats dan el `reloj_min` del día.
+//                          No es el `reloj_min` de la sesión entera (ese es el propio, sin repartir).
+//       escribir_min       el rato de la sesión que acaba en un mensaje tuyo, con el mismo reparto: sumados dan el `escribir_min` del día.
+//       reloj_propio_min   minutos en que ESTA sesión estuvo en marcha ese día, SIN repartir (dos chats a la vez suman más que el día).
+//       presencia_propia_min  la presencia de ESTA sesión ese día (sus minutos a menos de <hueco> de un mensaje tuyo), SIN repartir.
+//       claude_solo_min    max(0, reloj_propio_min − presencia_propia_min) calculado sobre los segundos: Claude trabajando en ESTA
+//                          sesión sin ti delante. Es de la sesión sola: con chats a la vez, sumados dan más que reloj − presencia del día.
+//       mensajes           mensajes escritos por ti (los mismos que `mensajes` del día).
+//       caracteres         suma de caracteres (puntos de código) de lo que escribiste, sin espacios en los extremos de cada mensaje.
+//       palabras           suma de palabras (`str.split()`, partido por espacios) de lo mismo.
+//                          Solo cuenta TU texto: no resultados de herramientas, ni mensajes de sistema o «meta», ni comandos con
+//                          <command-name>, ni lo que pegan los ganchos (<system-reminder>…</system-reminder>, <user-prompt-submit-hook>…).
+//       primera_hora       «HH:MM» local de tu primer mensaje ese día (null si ese día no escribiste).
+//       ultima_hora        «HH:MM» local de tu último mensaje ese día (null si no escribiste).
+//       horas              {"HH": presencia_min} de esa sesión ese día, solo las horas con algo (la suma puede diferir 0,1 de presencia_min por redondeos).
+//       herramientas       usos de herramientas de Claude ese día.
+//       agentes            lanzamientos de subagentes (Agent o Task) ese día.
+//       commits            órdenes `git commit` ese día.
+//       despliegues        despliegues (vercel --prod, desplegar.sh, publicar-6g.sh) ese día.
+//       ficheros_escritos  número de ficheros DISTINTOS escritos (Write, Edit, MultiEdit, NotebookEdit) ese día.
+//                          Estos cinco últimos se cuentan en el día de la respuesta de Claude que los hizo.
 //
 // Notas de fidelidad con medir.py (las diferencias de comportamiento Python/JS que se han resuelto):
 //   · Las líneas se leen como bytes (latin1) para que los cortes `l[:240]`, `l[:4000]` y `len(l)` sean los de Python;
@@ -56,7 +81,7 @@ import readline from 'node:readline';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = 3;
+const VERSION = 4;
 const HOME = os.homedir();
 const PLAT = process.platform;
 
@@ -185,6 +210,28 @@ const RX_NO_WS = new RegExp(`[^${WS}]`, 'u');
 
 // Python: `' '.join(txt.split())`
 const normalizarEspacios = (txt) => txt.replace(RX_WS_RUN, ' ').replace(/^ | $/g, '');
+// Python: `txt.strip()` (con la misma lista de espacios), `len(txt)` (puntos de código) y `len(txt.split())`.
+const RX_WS_CHAR = new RegExp(`^[${WS}]$`, 'u');
+const RX_PALABRA = new RegExp(`[^${WS}]+`, 'gu');
+function trimPy(s) {
+  let i = 0;
+  let j = s.length;
+  while (i < j && RX_WS_CHAR.test(s[i])) i++;
+  while (j > i && RX_WS_CHAR.test(s[j - 1])) j--;
+  return s.slice(i, j);
+}
+function nCp(s) {
+  let n = s.length;
+  for (let i = 0; i + 1 < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+      n--;
+      i++;
+    }
+  }
+  return n;
+}
+const nPalabras = (s) => (s.match(RX_PALABRA) || []).length;
 
 // ── expresiones regulares de Python -> JS ─────────────────────────────────────────────────────────────────────
 // \w de Python (str) = letras y números Unicode y «_»; \b se define con él.
@@ -388,6 +435,28 @@ function textoDe(c) {
     return partes.join(' ');
   }
   return '';
+}
+
+// Lo que escribió la persona en un mensaje (para contar caracteres y palabras, nunca para guardarlo): como textoDe, pero sin los
+// bloques de texto de sistema (los que pega un gancho) ni los <system-reminder>…</system-reminder> pegados dentro del texto.
+const RX_HOOK = /<(system-reminder|user-prompt-submit-hook)>[\s\S]*?<\/\1>/g;
+function textoPersona(c) {
+  let s = '';
+  if (typeof c === 'string') {
+    s = c;
+  } else if (Array.isArray(c)) {
+    const partes = [];
+    for (const b of c) {
+      if (esDict(b) && b.type === 'text') {
+        const x0 = b.text === undefined ? '' : b.text;
+        const x = typeof x0 === 'string' ? x0 : pyStr(x0);
+        const ini = x.replace(RX_WS_LEAD, '');
+        if (!SISTEMA.some((p) => ini.startsWith(p))) partes.push(x);
+      }
+    }
+    s = partes.join(' ');
+  }
+  return trimPy(s.replace(RX_HOOK, ''));
 }
 
 const claseOrigen = (o) => (esDict(o) ? get(o, 'kind') : o === undefined ? null : o);
@@ -697,10 +766,28 @@ function sesNueva() {
   return {
     ev: [], hum: [], ent: null, cwd: null, titulo: null, privada: false, msgs: new Map(), resp: new Set(), tools: 0,
     frases: [], skills: new Map(), agentes: 0, escritos: new Map(), escritosReales: new Map(), ficheros: new Map(), commits: 0, despliegues: 0, sinOrigen: [], conOrigen: false,
-    resumen: null, programada: false,
+    resumen: null, programada: false, pd: new Map(),
   };
 }
 const inc = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
+// Lo de cada día de una sesión (para `por_dia`): usos de herramientas y lo que escribió la persona.
+function regDia(s, dia) {
+  let r = s.pd.get(dia);
+  if (!r) {
+    r = { tools: 0, agentes: 0, commits: 0, desp: 0, ficheros: new Set(), car: 0, pal: 0, primera: null, ultima: null };
+    s.pd.set(dia, r);
+  }
+  return r;
+}
+// Un mensaje escrito por la persona: lo cuenta en `msgs` y en su día.
+function anotaMensaje(s, dia, t, car, pal) {
+  inc(s.msgs, dia);
+  const r = regDia(s, dia);
+  r.car += car;
+  r.pal += pal;
+  if (r.primera === null || t < r.primera) r.primera = t;
+  if (r.ultima === null || t > r.ultima) r.ultima = t;
+}
 const TIPOS = new Set(['user', 'assistant', 'system', 'attachment']);
 const DEC = new TextDecoder('utf-8', { fatal: true });
 // json.loads(bytes): UTF-8 estricto; lanza si no es JSON o no es UTF-8 válido (ValueError en Python).
@@ -772,6 +859,8 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
     }
     let humano = false;
     let dia = null; // diaDe(t), solo cuando hace falta
+    let car = 0; // lo escrito por la persona en este mensaje (solo cifras)
+    let pal = 0;
     if (typ === 'user') {
       const m0 = get(d, 'message');
       const m = T(m0) ? m0 : {};
@@ -783,11 +872,16 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
         if (!SISTEMA.some((x) => sinEspIni.startsWith(x)) && RX_NO_WS.test(txt)) {
           const org = claseOrigen(get(d, 'origin'));
           if (tiene(d, 'origin')) s.conOrigen = true;
+          if (org === 'human' || org === null) {
+            const tp = textoPersona(c);
+            car = nCp(tp);
+            pal = nPalabras(tp);
+          }
           if (org === 'human') {
             humano = true;
           } else if (org === null) {
             dia = diaDe(t);
-            s.sinOrigen.push([t, dia]);
+            s.sinOrigen.push([t, dia, car, pal]);
           }
           if ((humano || org === null) && priv(txt)) s.privada = true;
           if (humano || org === null) s.frases.push([t, frase(txt)]);
@@ -802,6 +896,7 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
         s.resp.add(T(id) ? id : u);
       }
       const cont = get(m, 'content');
+      let rd = null; // lo de este día en la sesión, solo si hay herramientas
       for (const b of Array.isArray(cont) ? cont : []) {
         if (esDict(b) && b.type === 'tool_use') {
           const nm0 = get(b, 'name');
@@ -809,6 +904,8 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
           const inp0 = get(b, 'input');
           const inp = T(inp0) && esDict(inp0) ? inp0 : {};
           s.tools++;
+          if (rd === null) rd = regDia(s, diaDe(t));
+          rd.tools++;
           const f1 = get(inp, 'file_path');
           const f2 = get(inp, 'path');
           const f3 = get(inp, 'notebook_path');
@@ -817,7 +914,9 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
             inc(s.skills, pyStr(get(inp, 'skill')));
           } else if (nm === 'Agent' || nm === 'Task') {
             s.agentes++;
+            rd.agentes++;
           } else if (ESCRIBEN.has(nm) && T(fp)) {
+            rd.ficheros.add(pyStr(fp));
             const dReal = pyDirname(pyStr(fp));
             const kCorta = corta(dReal, 5);
             inc(s.escritos, kCorta);
@@ -827,8 +926,14 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
           } else if (nm === 'Bash') {
             const c0 = get(inp, 'command');
             const cm = pyStr(T(c0) ? c0 : '');
-            if (RX_COMMIT.test(cm)) s.commits++;
-            if (RX_DEPLOY.test(cm)) s.despliegues++;
+            if (RX_COMMIT.test(cm)) {
+              s.commits++;
+              rd.commits++;
+            }
+            if (RX_DEPLOY.test(cm)) {
+              s.despliegues++;
+              rd.desp++;
+            }
             const cml = cm.toLowerCase();
             if (rutasFuera.some((x) => cml.includes(x))) s.privada = true;
           }
@@ -846,6 +951,9 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
         s.conOrigen = true;
         if (priv(cpSlice(dumpsPy(a), 4000))) s.privada = true;
         s.frases.push([t, frase(textoDe(get(a, 'prompt')))]);
+        const tp = textoPersona(get(a, 'prompt'));
+        car = nCp(tp);
+        pal = nPalabras(tp);
       } else {
         return;
       }
@@ -853,7 +961,7 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
     if (humano) {
       if (dia === null) dia = diaDe(t);
       s.hum.push(t);
-      inc(s.msgs, dia);
+      anotaMensaje(s, dia, t, car, pal);
     }
     s.ev.push([t, humano ? 'U' : 'C']);
   };
@@ -888,9 +996,9 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
   for (const s of S.values()) {
     if (s.hum.length === 0 && !s.conOrigen && INTERACTIVAS.includes(s.ent) && s.sinOrigen.length > 0) {
       const marcas = new Set(s.sinOrigen.map((x) => x[0]));
-      for (const [t, dia] of s.sinOrigen) {
+      for (const [t, dia, car, pal] of s.sinOrigen) {
         s.hum.push(t);
-        inc(s.msgs, dia);
+        anotaMensaje(s, dia, t, car, pal);
       }
       s.ev = s.ev.map(([t, k]) => [t, marcas.has(t) ? 'U' : k]);
     }
@@ -999,7 +1107,8 @@ function medirSesion(s, gap, evOrdenado = null) {
 }
 
 // Barrido: cada tramo con k sesiones presentes da tramo/k a cada una. Devuelve por sesión y día, por día y hora.
-function repartir(presPorSesion, conHoras = true) {
+// Si se pasa `horasSes` (Map), se llena además con lo de cada sesión por día y hora: sid -> día -> 24 segundos.
+function repartir(presPorSesion, conHoras = true, horasSes = null) {
   const marcas = [];
   for (const [sid, iv] of presPorSesion) {
     for (const [a, b] of iv) {
@@ -1028,7 +1137,7 @@ function repartir(presPorSesion, conHoras = true) {
           }
           m.set(dia, (m.get(dia) || 0) + (b - a0) / k);
         }
-        if (conHoras) {
+        if (conHoras || horasSes) {
           let h = porHora.get(dia);
           if (!h) {
             h = new Array(24).fill(0);
@@ -1038,7 +1147,23 @@ function repartir(presPorSesion, conHoras = true) {
           while (a < b) {
             let e = Math.min(b, horaSiguiente(a));
             if (e <= a) e = b;
-            h[fts(a).h] += e - a;
+            const hh = fts(a).h;
+            h[hh] += e - a;
+            if (horasSes) {
+              for (const x of activas) {
+                let dm = horasSes.get(x);
+                if (!dm) {
+                  dm = new Map();
+                  horasSes.set(x, dm);
+                }
+                let hs = dm.get(dia);
+                if (!hs) {
+                  hs = new Array(24).fill(0);
+                  dm.set(dia, hs);
+                }
+                hs[hh] += (e - a) / k;
+              }
+            }
             a = e;
           }
         }
@@ -1049,6 +1174,63 @@ function repartir(presPorSesion, conHoras = true) {
     prev = t;
   }
   return [porSesion, porDia, porHora, pico];
+}
+
+// Segundos de unos intervalos (disjuntos y ordenados) en cada día local.
+function porDias(iv) {
+  const o = new Map();
+  for (const [a, b] of iv) for (const [dia, x, y] of trocearDias(a, b)) o.set(dia, (o.get(dia) || 0) + (y - x));
+  return o;
+}
+// Los ratos de cada sesión que acaban en un mensaje de la persona (fundidos): lo que se reparte para `escribir_min` de `por_dia`.
+// Sin los de largo cero (dos eventos a la vez): en el barrido de `repartir` un rato que abre y cierra en el mismo instante dejaría la sesión «presente» para siempre.
+const conLargo = (iv) => iv.filter(([a, b]) => b > a);
+function escribirSesion(ev, gap) {
+  const iv = [];
+  for (let i = 0; i + 1 < ev.length; i++) if (ev[i + 1][1] === 'U' && ev[i + 1][0] - ev[i][0] < gap) iv.push([ev[i][0], ev[i + 1][0]]);
+  return conLargo(fundir(iv));
+}
+
+// `por_dia` de una sesión: lo suyo en cada día local (solo cifras). `relojD`, `escrD` y `ps` son su reloj, su escribir y su presencia
+// por día (segundos), los tres repartidos entre los chats a la vez como la presencia; `hs` su presencia repartida por día y hora
+// (segundos; Map o null); `relojP` y `presP` su reloj y su presencia por día SIN repartir (segundos).
+function porDiaSesion(s, relojD, escrD, ps, hs, relojP, presP) {
+  const m1 = (seg) => pyRound(seg / 60, 1);
+  const dias = new Set([...s.pd.keys(), ...s.msgs.keys(), ...ps.keys(), ...relojD.keys(), ...escrD.keys(), ...relojP.keys(), ...presP.keys()]);
+  const hhmm = (t) => {
+    const x = fts(t);
+    return `${pad(x.h)}:${pad(x.m)}`;
+  };
+  const out = new Map();
+  for (const dia of [...dias].sort(cmpStr)) {
+    const r = s.pd.get(dia);
+    const pres = ps.get(dia) || 0;
+    const rel = relojD.get(dia) || 0;
+    const relP = relojP.get(dia) || 0;
+    const presP_ = presP.get(dia) || 0;
+    const horas = new Map();
+    const hd = hs && hs.get(dia);
+    if (hd) {
+      for (let h = 0; h < 24; h++) {
+        const v = m1(hd[h]);
+        if (v > 0) horas.set(pad(h), F(v));
+      }
+    }
+    const e = {
+      presencia_min: m1(pres), reloj_min: m1(rel), escribir_min: m1(escrD.get(dia) || 0), reloj_propio_min: m1(relP), presencia_propia_min: m1(presP_),
+      claude_solo_min: m1(Math.max(0, relP - presP_)),
+      mensajes: s.msgs.get(dia) || 0, caracteres: r ? r.car : 0, palabras: r ? r.pal : 0,
+      primera_hora: r && r.primera !== null ? hhmm(r.primera) : null, ultima_hora: r && r.ultima !== null ? hhmm(r.ultima) : null,
+      horas, herramientas: r ? r.tools : 0, agentes: r ? r.agentes : 0, commits: r ? r.commits : 0, despliegues: r ? r.desp : 0,
+      ficheros_escritos: r ? r.ficheros.size : 0,
+    };
+    if (e.presencia_min === 0 && e.reloj_min === 0 && e.escribir_min === 0 && e.reloj_propio_min === 0 && e.presencia_propia_min === 0 &&
+      e.claude_solo_min === 0 && e.mensajes === 0 && e.herramientas === 0 && e.agentes === 0 && e.commits === 0 && e.despliegues === 0 &&
+      e.ficheros_escritos === 0) continue;
+    for (const k of ['presencia_min', 'reloj_min', 'escribir_min', 'reloj_propio_min', 'presencia_propia_min', 'claude_solo_min']) e[k] = F(e[k]);
+    out.set(dia, e);
+  }
+  return out;
 }
 
 // ── línea de órdenes (como argparse) ──────────────────────────────────────────────────────────────────────────
@@ -1626,7 +1808,17 @@ async function main(argv) {
   for (const [sid, s] of tuyas) med.set(sid, medirSesion(s, gap));
   const presMed = new Map();
   for (const [sid, m] of med) presMed.set(sid, m[1]);
-  const [porSesion, porDia, porHora, pico] = repartir(presMed);
+  const horasSes = new Map();
+  const [porSesion, porDia, porHora, pico] = repartir(presMed, true, horasSes);
+  // reloj y escribir de cada sesión, repartidos entre los chats a la vez igual que la presencia (para `por_dia`)
+  const relojMed = new Map();
+  const escrMed = new Map();
+  for (const sid of tuyas.keys()) {
+    relojMed.set(sid, conLargo(med.get(sid)[0]));
+    escrMed.set(sid, escribirSesion(med.get(sid)[3], gap));
+  }
+  const relojSes = repartir(relojMed, false)[0];
+  const escrSes = repartir(escrMed, false)[0];
 
   const relojDia = new Map();
   const todosReloj = [];
@@ -1697,6 +1889,8 @@ async function main(argv) {
       skills: ord(s.skills, 5).map((x) => x[0]), agentes: s.agentes,
       escritos: escr4, escritos_nacen: nacen, commits: s.commits,
       despliegues: s.despliegues, resumen: resumen || null,
+      por_dia: porDiaSesion(s, relojSes.get(sid) || new Map(), escrSes.get(sid) || new Map(), ps, horasSes.get(sid),
+        porDias(med.get(sid)[0]), porDias(med.get(sid)[1])),
     });
   }
   sesiones.sort((x, y) => cmpStr(x.inicio, y.inicio));
