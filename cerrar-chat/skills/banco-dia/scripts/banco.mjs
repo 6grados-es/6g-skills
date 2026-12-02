@@ -30,6 +30,12 @@ const sumarDias = (d, n) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.g
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const salir = (msg, code = 0) => { console.log(msg); process.exit(code); };
 
+// Una sola cifra sin IA (horas). Acepta la forma vieja {prudente, probable, optimista}: vale la probable.
+function unaCifra(v) {
+  if (v && typeof v === 'object') v = v.probable ?? v.prudente ?? v.optimista ?? 0;
+  const n = +v; return Number.isFinite(n) && n > 0 ? +n.toFixed(3) : 0;
+}
+
 function registro() {
   if (!fs.existsSync(F('registro.jsonl'))) return [];
   return fs.readFileSync(F('registro.jsonl'), 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
@@ -105,14 +111,15 @@ if (cmd === 'montar') {
     const k = `${s.sesion}|${s.dia}`;
     const filas = s.cierre || porClave.get(k);
     const fuente = s.cierre ? 'cierre' : 'rutina';
-    const lista = filas && filas.length ? filas : [{ dia: s.dia, parte: 1, que_se_hizo: 'Sin describir', mecanismo: 'A', actividad: 'Consultas cortas', sin_ia_h: { prudente: 0, probable: 0, optimista: 0 }, supuesto: 'la rutina no pudo describirlo', confianza: 'baja' }];
+    const lista = filas && filas.length ? filas : [{ dia: s.dia, parte: 1, que_se_hizo: 'Sin describir', mecanismo: 'A', actividad: 'Consultas cortas', sin_ia_h: 0, supuesto: 'la rutina no pudo describirlo', confianza: 'baja' }];
     const suma = lista.reduce((a, f) => a + (+f.parte || 0), 0) || 1;
     lista.forEach((f, i) => {
       const parte = (+f.parte || 0) / suma || 1 / lista.length;
       (porDia[s.dia] ||= []).push({
         sesion: s.sesion, dia: s.dia, parte_n: i + 1, fuente, chat: s.chat, parte: +parte.toFixed(3),
         con_claude_min: +(s.presencia_min * parte).toFixed(1), que_se_hizo: f.que_se_hizo, mecanismo: f.mecanismo,
-        actividad: f.actividad, sin_ia_h: f.sin_ia_h, supuesto: f.supuesto, confianza: f.confianza, perfil: f.perfil || null,
+        actividad: f.actividad, sin_ia_h: unaCifra(f.sin_ia_h), supuesto: f.supuesto, confianza: f.confianza, perfil: f.perfil || null,
+        sistemas: Array.isArray(f.sistemas) ? f.sistemas : [],
         metricas: s.metricas,
       });
     });
@@ -124,8 +131,8 @@ if (cmd === 'montar') {
     const u = usos.filter((x) => x.dia === dia);
     escribir(`dias/${dia}.json`, { dia, filas, usos: u });
     const h = (m) => `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
-    const md = [`# Banco de horas · ${dia}`, '', '| Chat | Min con Claude | Qué se hizo | Mec. | Sin IA (prudente) | Fuente |', '|---|--:|---|:-:|--:|---|',
-      ...filas.map((f) => `| ${f.chat} | ${f.con_claude_min} | ${f.que_se_hizo} | ${f.mecanismo} | ${f.sin_ia_h?.prudente ?? 0} h | ${f.fuente} |`),
+    const md = [`# Banco de horas · ${dia}`, '', '| Chat | Min con Claude | Qué se hizo | Mec. | Sin IA | Fuente |', '|---|--:|---|:-:|--:|---|',
+      ...filas.map((f) => `| ${f.chat} | ${f.con_claude_min} | ${f.que_se_hizo} | ${f.mecanismo} | ${f.sin_ia_h} h | ${f.fuente} |`),
       '', `Con Claude: ${h(filas.reduce((a, f) => a + f.con_claude_min, 0))}.`];
     fs.writeFileSync(F(`dias/${dia}.md`), md.join('\n') + '\n');
   }

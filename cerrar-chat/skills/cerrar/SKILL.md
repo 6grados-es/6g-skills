@@ -53,9 +53,10 @@ Si en la carpeta de usuario existe `banco-horas` (en Mac `~/banco-horas`, en Win
 3. **Una fila por día y por cosa distinta** que se hizo en este chat. En cada fila:
    - `dia` (AAAA-MM-DD, hora local) y `parte` (qué fracción del rato de ese día fue a esta cosa; las partes de un día suman 1);
    - `que_se_hizo`: una frase con tus palabras: qué pidió y qué salió (archivo, correo, app, respuesta, nada). Nunca copies texto del chat ni pongas claves, contraseñas, datos bancarios o de salud;
-   - `mecanismo`: A (algo que ya hacía), B (trabajo nuevo), C (construir un sistema que se queda: skill, automatización, plantilla, panel, app), D (un sistema suyo trabajó solo) o P (poner a punto Claude: ahorro 0). Lo personal va en A o B con `actividad` «Gestiones personales»;
+   - `mecanismo`: A (algo que ya hacía), B (trabajo nuevo), C (construir un sistema que se queda: skill, automatización, plantilla, panel, app), D (una skill, app o automatización suya hizo el trabajo) o P (poner a punto Claude: ahorro 0). Lo personal va en A o B con `actividad` «Gestiones personales»;
    - `actividad`: el nombre corto de la tarea;
-   - `sin_ia_h`: cuánto habría tardado sin IA, en horas, con tres cifras `{prudente, probable, optimista}`, contando el resultado (por ejemplo, 6 correos × 10 min), nunca como múltiplo del rato con Claude;
+   - `sin_ia_h`: cuánto habría tardado sin IA, en horas, una sola cifra: el tiempo de un profesional competente que ya sabe hacerlo, contando el resultado con las tarifas de `banco-dia/references/reglas.md` (por ejemplo, 28 diapositivas × 30 min + 3 pantallas de mockup × 1,5 h), nunca como múltiplo del rato con Claude;
+   - `sistemas`: las skills, apps o automatizaciones de la persona que hicieron trabajo en esta fila (lista; vacía si ninguna). Si una skill suya hizo el trabajo principal, el mecanismo es D;
    - `supuesto`: la cuenta en una línea; `confianza`: alta, media o baja;
    - `perfil`: quién lo habría hecho sin IA: Programación y sistemas, Investigación y estrategia, Comercial y propuestas, Diseño y presentaciones, Atención a clientes, Edición de vídeo y contenido o Asistente y administración.
    No pongas minutos con Claude: los mide la rutina de la noche con los registros, que son más fiables.
