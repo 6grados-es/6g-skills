@@ -1,7 +1,7 @@
 {
   "name": "cerrar-chat",
-  "version": "0.2.1",
-  "description": "Botón «Cerrar chat» encima del cuadro de escribir y skill «cerrar»: guarda lo aprendido, saca el chat de ACTIVOS y lo devuelve a su sección.",
+  "version": "0.3.0",
+  "description": "Botón «Cerrar chat» encima del cuadro de escribir, skill «cerrar» (guarda lo aprendido, apunta el banco de horas del chat y lo saca de ACTIVOS) y skill «banco-dia» (rutina diaria del banco de horas de 6 Grados).",
   "author": {
     "name": "6 Grados"
   }

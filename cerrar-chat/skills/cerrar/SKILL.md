@@ -11,7 +11,7 @@ Habla en el idioma del usuario (en español, sin anglicismos, si te escribe en e
 
 ## 0. ¿Hay una versión propia en esta carpeta?
 
-Si la carpeta de trabajo tiene su propia skill de cerrar (`.claude/skills/c-cerrar/SKILL.md`), léela y sigue esa en lugar de esta: es la que conoce las reglas de ese cerebro. Esta skill es la versión general, para cualquier ordenador.
+Si la carpeta de trabajo tiene su propia skill de cerrar (`.claude/skills/c-cerrar/SKILL.md`), léela y sigue esa en lugar de esta: es la que conoce las reglas de ese cerebro. Esta skill es la versión general, para cualquier ordenador. El paso 2b (banco de horas) se hace siempre, también cuando sigues la versión propia.
 
 ## 1. Salir de ACTIVOS (lo primero)
 
@@ -43,6 +43,25 @@ Repasa la conversación y busca lo que todavía no esté guardado: un dato nuevo
 - Si no queda nada por guardar, no inventes nada.
 
 Después, si la carpeta es un repositorio de git con remoto y este chat cambió archivos ahí: `git status`, añade solo los archivos que cambió este chat (nunca `git add -A`, puede haber otros chats trabajando), haz commit, `git pull --rebase` y `git push`. Si el push falla, dilo en el cierre; no fuerces nada.
+
+## 2b. Banco de horas (solo si existe la carpeta `banco-horas`)
+
+Si en la carpeta de usuario existe `banco-horas` (en Mac `~/banco-horas`, en Windows `%USERPROFILE%\banco-horas`), el usuario es cliente de 6 Grados y su banco de horas cuenta cuántas horas le ahorra Claude. Apunta lo que se hizo en este chat. Si la carpeta no existe, sáltate este paso sin decir nada. No preguntes nada: lo que no sepas, lo estimas por lo bajo y lo marcas con confianza «baja».
+
+1. **Qué chat es.** El id de este chat es la variable `CLAUDE_CODE_SESSION_ID`. Si no existe, escribe en la terminal una marca única (por ejemplo `banco-marca-<número al azar>`) y busca qué fichero `.jsonl` de `~/.claude/projects` la contiene: su nombre sin `.jsonl` es el id.
+2. **Qué ya se contó.** Lee `banco-horas/registro.jsonl` (si existe) y quédate con las líneas de este mismo id. Lo que ya está apuntado de un día no se vuelve a contar en otro: cada día de este chat solo lleva lo que **salió ese día**. Si un día ya tiene línea (de un cierre anterior o de la rutina), la vuelves a escribir solo si ahora sabes contarlo mejor; la nueva reemplaza a la vieja, nunca se suman.
+3. **Una fila por día y por cosa distinta** que se hizo en este chat. En cada fila:
+   - `dia` (AAAA-MM-DD, hora local) y `parte` (qué fracción del rato de ese día fue a esta cosa; las partes de un día suman 1);
+   - `que_se_hizo`: una frase con tus palabras: qué pidió y qué salió (archivo, correo, app, respuesta, nada). Nunca copies texto del chat ni pongas claves, contraseñas, datos bancarios o de salud;
+   - `mecanismo`: A (algo que ya hacía), B (trabajo nuevo), C (construir un sistema que se queda: skill, automatización, plantilla, panel, app), D (un sistema suyo trabajó solo) o P (poner a punto Claude: ahorro 0). Lo personal va en A o B con `actividad` «Gestiones personales»;
+   - `actividad`: el nombre corto de la tarea;
+   - `sin_ia_h`: cuánto habría tardado sin IA, en horas, con tres cifras `{prudente, probable, optimista}`, contando el resultado (por ejemplo, 6 correos × 10 min), nunca como múltiplo del rato con Claude;
+   - `supuesto`: la cuenta en una línea; `confianza`: alta, media o baja.
+   No pongas minutos con Claude: los mide la rutina de la noche con los registros, que son más fiables.
+4. **Apunta** una sola línea al final de `banco-horas/registro.jsonl` (créalo si no existe), en JSON en una línea:
+   `{"v": 1, "fuente": "cierre", "escrito": "<fecha y hora ISO>", "sesion": "<id>", "chat": "<título del chat>", "filas": [...], "preguntas": ["lo que habrías preguntado, para la próxima sesión con 6 Grados"]}`
+   Comprueba que la línea se lee como JSON (por ejemplo con `node -e` o `python -c`). No la envíes a ningún sitio: la rutina diaria la envía con la medida del día.
+5. En el cierre di solo «Banco de horas: apuntado» y cuántas filas. Si falla algo, dilo en una línea y sigue.
 
 ## 3. Subsesiones
 

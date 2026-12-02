@@ -6,3 +6,10 @@ Mod de Claude Code (app de escritorio) con dos piezas:
 - **Skill «cerrar»** (`skills/cerrar/SKILL.md`): guarda lo aprendido en el cerebro (o en la memoria de Claude) y lo sube a GitHub si la carpeta se sincroniza, saca de ACTIVOS sin archivarlas las subsesiones terminadas, quita la ⭐ o el 👁 del título y saca el chat de la sección ACTIVOS. También se lanza escribiendo «cerrar» o `/cerrar-chat:cerrar`.
 
 Si la carpeta tiene su propia skill `c-cerrar`, la skill «cerrar» sigue esa.
+
+## Banco de horas (desde la 0.3.0)
+
+- **Al cerrar**, si existe la carpeta `~/banco-horas` (la crea el mensaje de instalación del banco diario), la skill «cerrar» apunta en `registro.jsonl` qué se hizo en el chat cada día, con su mecanismo y lo que habría costado sin IA. No mide minutos ni envía nada.
+- **Skill «banco-dia»** (`skills/banco-dia/`): la rutina diaria que lanza la tarea programada «Banco de horas diario». Mide con `scripts/medir.mjs` todos los días terminados que falten (se pone al día si el ordenador estuvo cerrado), junta lo que apuntaron los cierres, describe los chats que se trabajaron y no se cerraron sin tocarlos y lo envía al banco con `scripts/banco.mjs`.
+- **Sin duplicados**: todo va por (chat, día); solo se cuentan días terminados; el servidor reemplaza al reenviar; la descripción de un cierre gana a la de la rutina y nunca al revés; los minutos salen siempre de la medida.
+- `scripts/medir.mjs` y `medir.py` son copia de los de `6g-clientes/web/public/horas/`: si cambian allí, se copian aquí.

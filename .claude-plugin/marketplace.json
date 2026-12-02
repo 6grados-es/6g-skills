@@ -3,6 +3,6 @@
   "owner": { "name": "6 Grados" },
   "metadata": { "description": "Mods de Claude Code de 6 Grados." },
   "plugins": [
-    { "name": "cerrar-chat", "source": "./cerrar-chat", "description": "Botón «Cerrar chat» encima del cuadro de escribir y skill «cerrar»: guarda lo aprendido y saca el chat de ACTIVOS." }
+    { "name": "cerrar-chat", "source": "./cerrar-chat", "description": "Botón «Cerrar chat» y skill «cerrar» (guarda lo aprendido, apunta el banco de horas y saca el chat de ACTIVOS) y rutina diaria «banco-dia» del banco de horas." }
   ]
 }
