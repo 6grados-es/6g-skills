@@ -41,3 +41,7 @@ Lo que costaría que lo construyera un profesional sin IA:
 - Retoque en una app (texto, estilo, botón, cambio en una pantalla que ya existe): 30 min – 1 h · arreglo de un fallo: 1 – 3 h
 - Página web sencilla o panel de solo lectura: 6 – 16 h · pantalla nueva que antes no existía en una app: 4 – 12 h
 - App nueva con datos y acceso (primera versión que funciona): 40 – 120 h
+
+## Perfil
+
+Cada fila lleva `perfil`: quién lo habría hecho sin IA. Uno de: Programación y sistemas, Investigación y estrategia, Comercial y propuestas, Diseño y presentaciones, Atención a clientes, Edición de vídeo y contenido, Asistente y administración. Con él el banco calcula a cuántas personas a jornada completa (40 h a la semana) equivale lo hecho, por perfil.

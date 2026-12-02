@@ -112,7 +112,7 @@ if (cmd === 'montar') {
       (porDia[s.dia] ||= []).push({
         sesion: s.sesion, dia: s.dia, parte_n: i + 1, fuente, chat: s.chat, parte: +parte.toFixed(3),
         con_claude_min: +(s.presencia_min * parte).toFixed(1), que_se_hizo: f.que_se_hizo, mecanismo: f.mecanismo,
-        actividad: f.actividad, sin_ia_h: f.sin_ia_h, supuesto: f.supuesto, confianza: f.confianza,
+        actividad: f.actividad, sin_ia_h: f.sin_ia_h, supuesto: f.supuesto, confianza: f.confianza, perfil: f.perfil || null,
         metricas: s.metricas,
       });
     });

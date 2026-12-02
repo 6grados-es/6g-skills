@@ -44,7 +44,7 @@ Las reglas para contar (mecanismos A, B, C, D y P, tarifas sin IA, topes) están
 
 Escribe `descripciones.json`:
 ```json
-{"sesiones": [{"sesion": "<id>", "dia": "AAAA-MM-DD", "filas": [{"parte": 1, "que_se_hizo": "...", "mecanismo": "A", "actividad": "...", "sin_ia_h": {"prudente": 0.5, "probable": 1, "optimista": 1.5}, "supuesto": "6 correos × 5–15 min", "confianza": "media"}]}],
+{"sesiones": [{"sesion": "<id>", "dia": "AAAA-MM-DD", "filas": [{"parte": 1, "que_se_hizo": "...", "mecanismo": "A", "actividad": "...", "sin_ia_h": {"prudente": 0.5, "probable": 1, "optimista": 1.5}, "supuesto": "6 correos × 5–15 min", "confianza": "media", "perfil": "Asistente y administración"}]}],
  "usos": [{"dia": "AAAA-MM-DD", "sistema": "...", "unidad": "...", "antes_min": 30, "despues_min": 0, "usos": 1, "evidencia": "..."}],
  "preguntas": ["..."]}
 ```

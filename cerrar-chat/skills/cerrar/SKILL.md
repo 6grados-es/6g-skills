@@ -56,7 +56,8 @@ Si en la carpeta de usuario existe `banco-horas` (en Mac `~/banco-horas`, en Win
    - `mecanismo`: A (algo que ya hacía), B (trabajo nuevo), C (construir un sistema que se queda: skill, automatización, plantilla, panel, app), D (un sistema suyo trabajó solo) o P (poner a punto Claude: ahorro 0). Lo personal va en A o B con `actividad` «Gestiones personales»;
    - `actividad`: el nombre corto de la tarea;
    - `sin_ia_h`: cuánto habría tardado sin IA, en horas, con tres cifras `{prudente, probable, optimista}`, contando el resultado (por ejemplo, 6 correos × 10 min), nunca como múltiplo del rato con Claude;
-   - `supuesto`: la cuenta en una línea; `confianza`: alta, media o baja.
+   - `supuesto`: la cuenta en una línea; `confianza`: alta, media o baja;
+   - `perfil`: quién lo habría hecho sin IA: Programación y sistemas, Investigación y estrategia, Comercial y propuestas, Diseño y presentaciones, Atención a clientes, Edición de vídeo y contenido o Asistente y administración.
    No pongas minutos con Claude: los mide la rutina de la noche con los registros, que son más fiables.
 4. **Apunta** una sola línea al final de `banco-horas/registro.jsonl` (créalo si no existe), en JSON en una línea:
    `{"v": 1, "fuente": "cierre", "escrito": "<fecha y hora ISO>", "sesion": "<id>", "chat": "<título del chat>", "filas": [...], "preguntas": ["lo que habrías preguntado, para la próxima sesión con 6 Grados"]}`
