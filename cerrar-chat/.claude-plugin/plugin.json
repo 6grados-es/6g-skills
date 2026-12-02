@@ -1,6 +1,6 @@
 {
   "name": "cerrar-chat",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Botón «Cerrar chat» encima del cuadro de escribir y skill «cerrar»: guarda lo aprendido, saca el chat de ACTIVOS y lo devuelve a su sección.",
   "author": {
     "name": "6 Grados"
