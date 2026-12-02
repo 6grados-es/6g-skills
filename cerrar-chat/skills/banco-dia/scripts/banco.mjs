@@ -120,6 +120,7 @@ if (cmd === 'montar') {
         con_claude_min: +(s.presencia_min * parte).toFixed(1), que_se_hizo: f.que_se_hizo, mecanismo: f.mecanismo,
         actividad: f.actividad, sin_ia_h: unaCifra(f.sin_ia_h), supuesto: f.supuesto, confianza: f.confianza, perfil: f.perfil || null,
         sistemas: Array.isArray(f.sistemas) ? f.sistemas : [],
+        pesos: f.pesos && typeof f.pesos === 'object' && !Array.isArray(f.pesos) ? f.pesos : null, // {sistema: fracción}: el banco lo normaliza; sin él, todo al primero
         metricas: s.metricas,
       });
     });
