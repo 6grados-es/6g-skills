@@ -100,7 +100,8 @@ Fichero local `personas-frecuentes.json` en la carpeta de datos: nombre, alias, 
 | 10 | Sesión no vinculada o no válida | **Para.** Ni QR ni restaurar nada. Una línea en llano (`references/salidas.md`). |
 | 12 | La sesión la usa otro proceso | No la toques ni mates al otro. Espera y repite. |
 | 11 | Falta el Chrome de puppeteer | `npx puppeteer browsers install chrome` en `scripts/`. Solo añade ficheros. |
-| 3, 4, 5 | Timeout, página no usable, no se pudo leer | Con 4, antes del reintento pídele que cierre WhatsApp Web si lo tiene abierto en el navegador (dos a la vez chocan) y, si acaba de enlazar, que espere unos minutos. Un solo reintento; si repite, salida barata. |
+| 13 | El Chrome de la skill de una lectura anterior sigue abierto y no se pudo cerrar | Ya lo intentó ella sola. Dile qué cerrar con la línea `NAVEGADOR DE LA SKILL OCUPADO` de la salida (Administrador de tareas o Monitor de Actividad, o reiniciar) y repite cuando diga que está. No es su sesión: no hay que enlazar nada. |
+| 3, 4, 5 | Timeout, página no usable, no se pudo leer | Con 4, la salida dice lo que se vio (sin red, sin conectar, recién enlazado). WhatsApp Web abierto en su navegador no debería chocar (es otro dispositivo vinculado): no se lo pidas de entrada; si el 4 se repite tras el reintento, que lo cierre y prueba una vez más. Si acaba de enlazar, que espere unos minutos. Si sigue, salida barata. Nunca la leas tú por WhatsApp Web en su navegador como plan B sin preguntarle. |
 | 8, 9 | Adjuntos: ninguno casa / ninguno se pudo bajar | Mira «Adjuntos y audios». |
 | 14 | Audios sin transcribir: el motor no está disponible | Dilo claro con el motivo de la salida; los audios quedan descargados. Lo normal es repetir `node instalar.mjs` (`references/transcripcion.md`). |
 | 15 | Falló alguna transcripción | Lee los `✗` de la salida y cuéntalos. |

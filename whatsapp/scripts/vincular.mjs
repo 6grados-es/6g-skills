@@ -35,6 +35,7 @@ import { asegurarVersionWeb } from './lib/version-web.mjs';
 import { escribirPagina } from './lib/qr-pagina.mjs';
 import { tomarBloqueo } from './lib/bloqueo.mjs';
 import { limpiarPestanasRestauradas } from './lib/perfil.mjs';
+import { cerrarNavegadorColgado, hayRastro } from './lib/navegador-colgado.mjs';
 
 const { Client, LocalAuth } = pkg;
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -72,6 +73,13 @@ if (!bloqueo.ok) {
 process.on('unhandledRejection', (e) => err('[guarda] unhandledRejection tragado:', e?.message || e));
 process.on('uncaughtException', (e) => err('[guarda] uncaughtException tragado:', e?.message || e));
 
+// Un Chrome de un intento anterior que murió a medias sigue con el perfil abierto: se cierra antes (lib/navegador-colgado.mjs).
+if (hayRastro(SESION)) {
+  let conectar = null;
+  try { const p = (await import('puppeteer')).default; conectar = (ws) => p.connect({ browserWSEndpoint: ws, protocolTimeout: 10000 }); } catch { /* solo por procesos */ }
+  const r = await cerrarNavegadorColgado(SESION, { conectar }, (m) => err(`[navegador] ${m}`));
+  if (!r.cerrado) err('[navegador] no pude cerrar el navegador de un intento anterior: si no arranca, ciérralo (Google Chrome for Testing / chrome.exe de .cache\\puppeteer) y repite');
+}
 try { limpiarPestanasRestauradas(SESION); } catch (e) { err(`[perfil] no pude limpiar las pestañas guardadas: ${e.message}`); }
 // Versión de WhatsApp Web fijada: sin ella no sale el QR desde el 23-nov-2026 (ver lib/version-web.mjs).
 const VW = await asegurarVersionWeb();

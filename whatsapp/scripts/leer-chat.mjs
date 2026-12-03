@@ -76,6 +76,7 @@ import { dirSesion, dirCacheWeb, dirTemporal, asegurar } from './lib/rutas.mjs';
 import { asegurarVersionWeb } from './lib/version-web.mjs';
 import { tomarBloqueo } from './lib/bloqueo.mjs';
 import { limpiarPestanasRestauradas } from './lib/perfil.mjs';
+import { cerrarNavegadorColgado, esPerfilOcupado, hayRastro, queCerrar, chromeNoArranco } from './lib/navegador-colgado.mjs';
 import { cargar as cargarPersonas, buscar as buscarPersona, idDePersona, marcarUso, lineaPersonaNueva } from './lib/personas.mjs';
 import { configuracion, estadoConfiguracion, transcribirFichero, marca, ErrorTranscripcion } from './lib/transcribir.mjs';
 import { chatsRecientes, resumenChat, horasValidas } from './lib/barrido.mjs';
@@ -277,6 +278,18 @@ process.on('uncaughtException', (e) => err('[guarda] uncaughtException tragado:'
 
 const { default: pkg } = await import('whatsapp-web.js');
 const { Client, LocalAuth } = pkg;
+// ── Un Chrome de una lectura anterior que murió a medias sigue con el perfil abierto: se cierra ANTES de arrancar ──
+// (con él vivo, Chrome no arranca y antes salía un código 4 que culpaba a WhatsApp Web; ver lib/navegador-colgado.mjs)
+let puppeteerMod = null;
+try { puppeteerMod = (await import('puppeteer')).default; } catch { /* sin puppeteer a mano: solo la vía de procesos */ }
+const depNavegador = { conectar: puppeteerMod ? (ws) => puppeteerMod.connect({ browserWSEndpoint: ws, protocolTimeout: 10000 }) : null };
+async function soltarPerfil() {
+  if (!hayRastro(SESION_CARPETA)) return { habia: false, cerrado: true };
+  const r = await cerrarNavegadorColgado(SESION_CARPETA, depNavegador, (m) => err(`[navegador] ${m}`));
+  if (r.habia) err(`[navegador] ${r.cerrado ? `cerrado el de la lectura anterior (${r.via})` : 'NO se pudo cerrar el de la lectura anterior'}`);
+  return r;
+}
+let perfilLibre = await soltarPerfil();
 try { limpiarPestanasRestauradas(SESION_CARPETA); } catch (e) { err(`[perfil] no pude limpiar las pestañas guardadas: ${e.message}`); }
 // Versión de WhatsApp Web fijada: sin ella no sale el QR desde el 23-nov-2026 (ver lib/version-web.mjs).
 const VW = await asegurarVersionWeb();
@@ -296,7 +309,12 @@ client.authStrategy.logout = async () => {
 let cerrando = false;
 async function cerrar(code) {
   if (cerrando) return; cerrando = true;
-  setTimeout(() => { err('[cierre] el navegador no cerró en 30 s: salgo igualmente'); bloqueo.soltar(); finalizar(code); process.exit(code); }, 30000).unref();
+  setTimeout(() => {
+    err('[cierre] el navegador no cerró en 30 s: lo cierro yo y salgo');
+    // Sin esto, su Chrome quedaba vivo con el perfil abierto y la siguiente lectura no podía arrancar.
+    try { client.pupBrowser?.process()?.kill(); } catch { /* ya no está */ }
+    bloqueo.soltar(); finalizar(code); process.exit(code);
+  }, 30000).unref();
   // ── GUARDA 3: cierre limpio. Nunca pkill/kill. ─────────────────────────────
   try { await client.destroy(); } catch (e) { err('[cierre] destroy:', e?.message); }
   bloqueo.soltar();
@@ -312,11 +330,49 @@ client.on('qr', () => {
 client.on('auth_failure', (m) => { err('### AUTH_FAILURE:', m); cerrar(10); });
 
 // ── Espera a que la PÁGINA esté usable Y la sincronización se estabilice ──────
+let errorArranque = null, ultimoEstado = null;
+
+/** Espera la página; si Chrome no arrancó porque el perfil seguía tomado, lo cierra y reintenta una vez él solo. */
+async function esperarPagina(maxMs) {
+  for (let intento = 1; ; intento++) {
+    const est = await esperarSync(maxMs);
+    if (est || cerrando || !chromeNoArranco(errorArranque, !!client.pupPage) || intento >= 2 || !esPerfilOcupado(errorArranque)) return est;
+    err('[navegador] Chrome no arrancó: el perfil seguía abierto por otro navegador de la skill. Lo cierro y reintento solo.');
+    perfilLibre = await soltarPerfil();
+    errorArranque = null;
+    arrancar();
+  }
+}
+
+/** Sale cuando la página nunca fue usable, diciendo lo que se ha visto de verdad (no una suposición). */
+function paginaNoUsable() {
+  const sinChrome = chromeNoArranco(errorArranque, !!client.pupPage);
+  if (sinChrome && esPerfilOcupado(errorArranque)) {
+    err(`### NAVEGADOR DE LA SKILL OCUPADO: ${queCerrar(SESION_CARPETA, perfilLibre?.pids || [])}`);
+    err('### Cuando esté cerrado, repite la lectura. No es tu WhatsApp ni tu sesión: no hay que volver a enlazar.');
+    return cerrar(13);
+  }
+  if (sinChrome) {
+    err(`### Chrome no arrancó: ${errorArranque?.message || errorArranque}`);
+    err('### Un reintento. Si repite: `node instalar.mjs --comprobar` (¿falta el Chrome de la skill o lo bloquea el antivirus?).');
+    return cerrar(4);
+  }
+  const u = ultimoEstado;
+  err(`### la página nunca llegó a estado usable (visto: socket=${u?.socket ?? 'sin página'} chats=${u?.nChats ?? '-'} contactos=${u?.nContactos ?? '-'})${errorArranque ? ` · initialize: ${errorArranque?.message || errorArranque}` : ''}`);
+  if (!u) err('### WhatsApp Web no llegó a cargar en el navegador de la skill: suele ser la red o un cambio de WhatsApp Web. Un reintento.');
+  else if (u.socket === 'CONFLICT') err('### WhatsApp dice que ESTA sesión está abierta en otra ventana y no pude tomar el control. Un reintento; si repite, cierra los «Google Chrome for Testing» / chrome.exe de .cache\\puppeteer que queden abiertos.');
+  else if (u.socket === 'CONNECTED' && u.nChats <= 0) err('### Conectado pero sin chats todavía: la cuenta se acaba de enlazar y aún sincroniza. Espera unos minutos y reintenta.');
+  else err('### WhatsApp Web no llegó a conectar (socket sin CONNECTED): red lenta o WhatsApp Web cambiando. Un reintento.');
+  err('### WhatsApp Web abierto en tu navegador no debería chocar (es otro dispositivo vinculado; sin probar con una sesión enlazada): si el 4 se repite tras el reintento, que lo cierre y se prueba otra vez.');
+  return cerrar(4);
+}
+
 async function esperarSync(maxMs) {
   const t0 = Date.now();
-  let firma = null, desde = Date.now(), ultimo = null;
+  let firma = null, desde = Date.now(), ultimo = null, tomado = false;
   while (Date.now() - t0 < maxMs) {
     if (cerrando) return null;
+    if (chromeNoArranco(errorArranque, !!client.pupPage)) return null;   // Chrome no arrancó: esperar no lo arregla (antes, hasta 150 s)
     try {
       const est = await client.pupPage.evaluate(() => {
         let socket = null, ok = false, nChats = -1, nContactos = -1, maxT = 0;
@@ -331,7 +387,13 @@ async function esperarSync(maxMs) {
         } catch (e) { ok = false; }
         return { socket, ok, nChats, nContactos, maxT };
       });
-      ultimo = est;
+      ultimo = est; ultimoEstado = est;
+      // «WhatsApp está abierto en otra ventana» con ESTA sesión: se pulsa «Usar aquí» una vez.
+      if (est.socket === 'CONFLICT' && !tomado) {
+        tomado = true;
+        err('[sync] WhatsApp dice que esta sesión está abierta en otra ventana: tomo el control («Usar aquí»)');
+        try { await client.pupPage.evaluate(() => window.require('WAWebSocketModel').Socket.takeover()); } catch (e) { err(`[sync] no pude tomar el control: ${e.message}`); }
+      }
       const f = `${est.nChats}/${est.nContactos}/${est.maxT}`;
       if (f !== firma) {
         firma = f; desde = Date.now();
@@ -607,9 +669,9 @@ const guardadaComo = (c) => {
 async function barrido() {
   const desdeT = Math.floor(Date.now() / 1000 - HORAS * 3600);
   err(`### barrido de las últimas ${HORAS} h (desde ${fmt(desdeT)}); solo lectura`);
-  const est = await esperarSync(SYNC_MAX);
+  const est = await esperarPagina(SYNC_MAX);
   if (cerrando) return;
-  if (!est) { err('### la página nunca llegó a estado usable (socket CONNECTED + colecciones)'); err('### Lo más probable: WhatsApp Web está abierto en tu navegador a la vez (ciérralo) o la cuenta se acaba de enlazar y aún sincroniza (espera unos minutos). Luego, un reintento.'); return cerrar(4); }
+  if (!est) return paginaNoUsable();
   let todos = null;
   for (let i = 1; i <= 3 && !todos; i++) {
     try {
@@ -713,9 +775,9 @@ async function main() {
     }
   }
 
-  const est = await esperarSync(SYNC_MAX);
+  const est = await esperarPagina(SYNC_MAX);
   if (cerrando) return;
-  if (!est) { err('### la página nunca llegó a estado usable (socket CONNECTED + colecciones)'); err('### Lo más probable: WhatsApp Web está abierto en tu navegador a la vez (ciérralo) o la cuenta se acaba de enlazar y aún sincroniza (espera unos minutos). Luego, un reintento.'); return cerrar(4); }
+  if (!est) return paginaNoUsable();
 
   // 1) ¿Qué chat? Un nombre o un trozo de teléfono se resuelve aquí, dentro de la misma sesión abierta.
   const porNombre = consulta.nombre && !desdePersonas;
@@ -857,14 +919,18 @@ async function main() {
 // Un cierre forzado de respaldo si algo cuelga más de la cuenta.
 setTimeout(() => { err('### TIMEOUT GLOBAL'); cerrar(3); }, TIMEOUT_GLOBAL).unref();
 
-client.initialize().catch((e) => {
-  const m = e?.message || String(e);
-  if (/Could not find (Chrome|browser)/i.test(m)) {
-    err('### FALTA EL CHROME DE PUPPETEER (una limpieza de disco puede borrarlo).');
-    err(`### Arreglo, sin tocar la sesión: cd "${__dirname}" && npx puppeteer browsers install chrome`);
-    return cerrar(11);
-  }
-  err('### initialize:', m);
-});
+function arrancar() {
+  client.initialize().catch((e) => {
+    errorArranque = e;
+    const m = e?.message || String(e);
+    if (/Could not find (Chrome|browser)/i.test(m)) {
+      err('### FALTA EL CHROME DE PUPPETEER (una limpieza de disco puede borrarlo).');
+      err(`### Arreglo, sin tocar la sesión: cd "${__dirname}" && npx puppeteer browsers install chrome`);
+      return cerrar(11);
+    }
+    err('### initialize:', m);
+  });
+}
+arrancar();
 main().catch((e) => { err('### main:', e?.stack || e); cerrar(1); });
 }

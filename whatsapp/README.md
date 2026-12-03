@@ -1,4 +1,4 @@
-# Skill «whatsapp» (versión 2.3.0)
+# Skill «whatsapp» (versión 2.4.0)
 
 Con esta skill, Claude puede trabajar con tu WhatsApp:
 
@@ -81,6 +81,13 @@ Si prefieres un servicio externo (más rápido en ordenadores lentos), se puede 
 ## Para quien mantiene la skill
 
 `SKILL.md` es lo que lee Claude. Código en `scripts/`; tests con `node --test tests/<fichero>.test.mjs` (de uno en uno). `references/pruebas.md` dice qué está probado y qué no. La librería va copiada y adaptada en `scripts/vendor/` (ver su `NOTICE-6grados.md`).
+
+### Qué cambia en la 2.4.0
+
+- **Arreglo del código 4 («la sesión no carga»).** Si una lectura se cortaba a medias (Claude cortaba la orden por tiempo, se cerraba la ventana), su Chrome sin ventana se quedaba abierto con la sesión, y todas las lecturas siguientes fallaban con el código 4 hasta reiniciar el ordenador. Ahora, antes de abrir WhatsApp, la skill cierra ese Chrome colgado (por las buenas y, si no, a la fuerza) y, si aun así no arranca, lo vuelve a intentar sola. Si no puede, sale con un código nuevo, el 13, que dice exactamente qué proceso cerrar.
+- El código 4 ya no echa la culpa a WhatsApp Web: dice lo que se ha visto (sin red, sin conectar, recién enlazado y aún sincronizando). Tener WhatsApp Web abierto en tu navegador no debería chocar con la skill (es otro dispositivo vinculado); si un 4 se repite, ciérralo y prueba otra vez.
+- Si WhatsApp dice que esta misma sesión está abierta en otra ventana, la skill pulsa «Usar aquí» una vez.
+- Si el navegador de la skill no cierra en 30 s al acabar, se cierra a la fuerza: ya no queda colgado para la siguiente.
 
 ### Qué cambia en la 2.3.0
 
