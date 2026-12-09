@@ -62,6 +62,7 @@ Lee `formato.md` antes de la primera escritura de la sesión.
 | «dato de la semana», «postmoto: …», «celebramos…» (Weekly) | AÑADIR → Resumen de la semana / Postmoto (lo que celebrar va a Postmoto · Bien: la Weekly ya no lleva Celebración desde el 30-nov) | `anadir weekly resumen "…"` · `anadir weekly postmoto "…" --grupo "Bien"` |
 | «sube X del parking», «pasa X a temas», «aparca X» | MOVER | `mover-a daily "X" temas` (destinos: las secciones de esa reunión, salvo Revisar) |
 | «marca como hecho X», «ya está lo de X» | HECHO | `marcar producto "X"` (`--no` para desmarcar) |
+| «cierra X», «X está visto y hecho», «cierra las hechas» (en la reunión de hoy) | CERRAR (solo en Revisar de la reunión de hoy y solo lo ya hecho) | `cerrar daily "X"` · `cerrar daily todas` (`--no` lo abre otra vez) |
 | «sigue pendiente X», «pásalo al jueves», «↓» | PENDIENTE (con fecha nueva; cuenta como pasada) | `pasar producto "X" --fecha jueves` |
 | «este tema para la próxima», «pasa el tema X», «no nos ha dado tiempo a X» (un TEMA) | PASAR TEMA (a Temas de la próxima reunión) | `pasar producto "X"` (sin `--fecha`; `--no` lo deshace) |
 | «pásalo a la daily de producto», «ese tema es de contenido», «llévate este paso a producto» | MOVER A OTRA REUNIÓN | `mover-a <reunión de origen> "X" producto` (o `redes`, `daily`): la línea va a la reunión de ese tipo de hoy o la próxima, al mismo apartado; en la de origen va a la papelera. Si no existe esa reunión, dice cuál crear |
@@ -77,6 +78,10 @@ Lee `formato.md` antes de la primera escritura de la sesión.
 | «qué tareas tengo», «qué to-dos tiene Santi» | CONSULTAR | `todos santi` |
 | «qué quedó pendiente de la anterior», «cómo va la reunión» | CONSULTAR | `leer producto [--dia D]` |
 | «la transcripción de la reunión X», «qué se dijo en…» | TRANSCRIPCIÓN | `plaud producto [--md]`; si Plaud no está conectado, skill `6g-plaud` |
+
+### Hecho y Cerrado (Pedro, 9-dic-2026)
+
+«Se puede marcar como hecho, pero lo de cerrado es solo cuando se ha visto la reunión y estaba hecho». Cada to-do tiene dos estados: **Hecho** lo marca quien lo hace, cuando quiera (`marcar`, la casilla de la web o Mis tareas); **Cerrado** solo se pone en Revisar de la reunión de hoy, y solo si ya está hecho (`cerrar`, botón «✓ Cerrar» o «Cerrar las hechas» en la web). Lo hecho sin cerrar vuelve al Revisar de la siguiente reunión, marcado como hecho, hasta que se cierra; lo cerrado ya no vuelve. Desmarcar lo hecho lo abre también. Mis tareas y el cumplimiento van por **hecho**: lo hecho deja de ser tarea de esa persona y cuenta como hecho una sola vez (en su última copia), aunque aún no esté cerrado. Lo marcado como hecho en reuniones hasta el 9-dic cuenta como cerrado. Prueba: `node bin/probar-cerrado.mjs`.
 
 ### Bandejas de temas (Pablo, 27-nov-2026)
 
