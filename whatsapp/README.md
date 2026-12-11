@@ -1,4 +1,4 @@
-# Skill «whatsapp» (versión 2.4.0)
+# Skill «whatsapp» (versión 2.5.0)
 
 Con esta skill, Claude puede trabajar con tu WhatsApp:
 
@@ -37,8 +37,8 @@ En Mac es igual (Terminal en vez de PowerShell). La skill queda en `~\.claude\sk
 Si decides seguir:
 
 1. Ten el móvil a mano. En Claude Code di: «Enlaza mi WhatsApp con la skill whatsapp». Claude te enseñará el aviso de riesgo y esperará tu «sí».
-2. Se abre **en tu navegador** una página con el código QR. La página se actualiza sola cada pocos segundos, así que el QR que ves siempre vale (WhatsApp lo cambia cada 20 segundos). En el móvil: WhatsApp, Ajustes, **Dispositivos vinculados**, Vincular un dispositivo, y apunta a la pantalla.
-3. **Escanea el QR una sola vez.** Escanear dos veces seguidas puede desincronizar tu WhatsApp en otros dispositivos. Espera a que la página diga «Vinculado» (y Claude también). Ya puedes cerrar la pestaña.
+2. Se abre **en tu navegador** una página con el código QR. La página se actualiza sola cada pocos segundos, así que el QR que ves siempre vale (WhatsApp lo cambia cada poco). Tienes 10 minutos desde que sale; la página te dice hasta qué hora. En el móvil: WhatsApp, Ajustes, **Dispositivos vinculados**, Vincular un dispositivo, y apunta a la pantalla.
+3. **Escanea el QR una sola vez.** Escanear dos veces seguidas puede desincronizar tu WhatsApp en otros dispositivos. Espera a que la página diga «Vinculado» (y Claude también): puede tardar varios minutos. Si en su lugar dice que WhatsApp cerró la sesión, no escanees otro: quita en el móvil el dispositivo recién añadido y deja que Claude mire el motivo. Ya puedes cerrar la pestaña.
 
 Se enlaza una única vez. Si algún día falla la lectura con «sesión no válida», Claude no te volverá a pedir el QR por su cuenta: lo decides tú.
 
@@ -81,6 +81,15 @@ Si prefieres un servicio externo (más rápido en ordenadores lentos), se puede 
 ## Para quien mantiene la skill
 
 `SKILL.md` es lo que lee Claude. Código en `scripts/`; tests con `node --test tests/<fichero>.test.mjs` (de uno en uno). `references/pruebas.md` dice qué está probado y qué no. La librería va copiada y adaptada en `scripts/vendor/` (ver su `NOTICE-6grados.md`).
+
+### Qué cambia en la 2.5.0
+
+- Enlazar ya no se corta a medias: antes había 4 minutos en total desde el arranque, aunque el QR ya estuviera escaneado y sincronizando. Ahora son 10 minutos para escanear desde que sale el QR y otros 15 para sincronizar.
+- Si WhatsApp cierra la sesión después del escaneo, la página lo dice con el motivo y no enseña otro QR.
+- El QR es exactamente el que pinta WhatsApp Web (antes le faltaba el principio).
+- Más margen para arrancar en un ordenador muy cargado (2 minutos en vez de 30 segundos).
+- La página del QR dice hasta qué hora se puede escanear y vuelve a abrirse si se acaba el tiempo o si algo falla.
+- No hace falta volver a enlazar si ya funcionaba.
 
 ### Qué cambia en la 2.4.0
 

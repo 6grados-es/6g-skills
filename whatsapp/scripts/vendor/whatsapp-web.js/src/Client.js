@@ -246,14 +246,53 @@ class Client extends EventEmitter {
                             ',' +
                             platform;
 
-                        const onRefChange = (_, ref) => {
-                            if (ref == null) return;
-                            window.onQRChangedEvent(getQR(ref));
+                        // 6grados: recent WhatsApp Web builds paint the QR as
+                        // `https://wa.me/settings/linked_devices#` + ref data
+                        // (wwebjs issue 202000). Emit what the page paints; the
+                        // rebuilt string is only a fallback if it paints none.
+                        let lastQR = null;
+                        let paintedSeen = false;
+                        const emitQR = (code) => {
+                            if (!code || code === lastQR) return;
+                            lastQR = code;
+                            window.onQRChangedEvent(code);
+                        };
+                        const emitPaintedQR = () => {
+                            const holder = document.querySelector('[data-ref]');
+                            const code = holder?.getAttribute('data-ref');
+                            if (!code || !holder.querySelector('canvas')) {
+                                return false;
+                            }
+                            paintedSeen = true;
+                            emitQR(code);
+                            return true;
+                        };
+                        const emitWithFallback = () => {
+                            if (emitPaintedQR() || paintedSeen) return;
+                            setTimeout(() => {
+                                if (emitPaintedQR() || paintedSeen) return;
+                                const ref =
+                                    window.require('WAWebConnModel').Conn.ref;
+                                if (ref) emitQR(getQR(ref));
+                            }, 5000);
                         };
 
-                        window.onQRChangedEvent(
-                            getQR(window.require('WAWebConnModel').Conn.ref),
-                        ); // initial qr
+                        const onRefChange = (_, ref) => {
+                            if (ref == null) return;
+                            emitWithFallback();
+                        };
+
+                        window._wwjsQrObserver?.disconnect();
+                        window._wwjsQrObserver = new MutationObserver(
+                            emitPaintedQR,
+                        );
+                        window._wwjsQrObserver.observe(document.body, {
+                            subtree: true,
+                            childList: true,
+                            attributes: true,
+                            attributeFilter: ['data-ref'],
+                        });
+                        emitWithFallback(); // initial qr
                         window
                             .require('WAWebConnModel')
                             .Conn.on('change:ref', onRefChange); // future QR changes
@@ -262,6 +301,7 @@ class Client extends EventEmitter {
                         window
                             .require('WAWebSocketModel')
                             .Socket.on('change:hasSynced', () => {
+                                window._wwjsQrObserver?.disconnect();
                                 window
                                     .require('WAWebConnModel')
                                     .Conn.off('change:ref', onRefChange);

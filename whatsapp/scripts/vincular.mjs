@@ -11,13 +11,14 @@
  * Seguridad: si YA hay una sesión guardada, se niega (escanear un QR de más puede desincronizar tu WhatsApp).
  * Solo con --forzar-revincular, y únicamente cuando el usuario ya sabe que su sesión se perdió.
  *
- *   node vincular.mjs                      # vincula (enseña el QR y espera hasta 4 minutos)
+ *   node vincular.mjs                      # vincula (espera hasta 10 minutos desde que sale el QR)
  *   node vincular.mjs --solo-qr            # comprueba que el QR sale y termina, sin vincular nada
  *   node vincular.mjs --no-abrir           # escribe la página del QR pero no abre el navegador (pruebas)
  *   node vincular.mjs --forzar-revincular  # vincula aunque haya una sesión guardada (la aparta primero)
  *
  * Códigos de salida:
  *   0 vinculado (o --solo-qr correcto) · 1 error al arrancar · 2 WhatsApp rechazó la sesión · 3 no se escaneó a tiempo
+ *   4 se escaneó y WhatsApp cerró la sesión · 5 se escaneó y no acabó de sincronizar a tiempo
  *   10 ya hay una sesión guardada (no se hace nada) · 11 falta el Chrome de puppeteer · 12 la sesión la usa otro proceso
  *
  * Nunca mates este proceso: corrompe la sesión. Se cierra solo.
@@ -36,6 +37,7 @@ import { escribirPagina } from './lib/qr-pagina.mjs';
 import { tomarBloqueo } from './lib/bloqueo.mjs';
 import { limpiarPestanasRestauradas } from './lib/perfil.mjs';
 import { cerrarNavegadorColgado, hayRastro } from './lib/navegador-colgado.mjs';
+import { crearVinculacion, destinoSesion, escaneado, PLAZOS, SALIDA } from './lib/vinculacion.mjs';
 
 const { Client, LocalAuth } = pkg;
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -44,12 +46,14 @@ const QR_PNG = join(process.env.WHATSAPP_SKILL_TMP || tmpdir(), 'whatsapp-skill-
 const QR_HTML = join(process.env.WHATSAPP_SKILL_TMP || tmpdir(), 'whatsapp-skill-qr.html');
 const NO_ABRIR = process.argv.includes('--no-abrir');        // para pruebas: escribe la página pero no abre el navegador
 const pagina = (op) => { try { escribirPagina(QR_HTML, op); } catch (e) { err(`No pude escribir la página del QR: ${e.message}`); } };
-const ESPERA_QR_MS = parseInt(process.env.VINCULAR_ESPERA_QR_MS || String(4 * 60 * 1000), 10);
-const ESPERA_LISTO_MS = 2 * 60 * 1000;
+const ESPERA_QR_MS = parseInt(process.env.VINCULAR_ESPERA_QR_MS || String(PLAZOS.qr), 10);
+const ESPERA_NAVEGADOR_MS = 2 * 60 * 1000;                   // 30 s (lo de serie) no bastan en un ordenador muy cargado
 
 const SOLO_QR = process.argv.includes('--solo-qr');
 const FORZAR = process.argv.includes('--forzar-revincular');
 const err = (...a) => console.error(...a);
+const hora = (ms = Date.now()) => new Date(ms).toTimeString().slice(0, 8);
+const paso = (m) => err(`[${hora()}] ${m}`);               // solo fases, estados y porcentajes: nunca datos de la cuenta
 
 const SESION = join(dirSesion(), `session-${CLIENT_ID}`);
 if (existsSync(SESION)) {
@@ -88,7 +92,8 @@ const client = new Client({
   authStrategy: new LocalAuth({ clientId: CLIENT_ID, dataPath: dirSesion() }),
   webVersion: VW.version,
   webVersionCache: { type: 'local', path: dirCacheWeb() },
-  puppeteer: { headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
+  authTimeoutMs: ESPERA_NAVEGADOR_MS,
+  puppeteer: { headless: true, timeout: ESPERA_NAVEGADOR_MS, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
 });
 
 // Guarda: la librería NO borra la sesión a nuestras espaldas.
@@ -97,13 +102,18 @@ client.authStrategy.logout = async () => {
 };
 
 let cerrando = false;
-async function cerrar(code) {
+async function cerrar(code, destino = 'guardar') {
   if (cerrando) return; cerrando = true;
+  clearInterval(vigia);
   setTimeout(() => { bloqueo.soltar(); process.exit(code); }, 30000).unref();
   try { await client.destroy(); } catch (e) { err('[cierre] destroy:', e?.message); }
-  // Si no llegó a autenticarse, la carpeta de sesión que se acaba de crear está vacía de valor y haría creer a la
-  // skill que ya hay sesión: se retira (solo esta, que la creó este proceso; nunca una anterior).
-  if (!autenticado && existsSync(SESION)) { try { rmSync(SESION, { recursive: true, force: true }); } catch { /* se quedará: no es grave */ } }
+  // Solo la carpeta que creó este proceso; nunca una anterior (esa ya se apartó al empezar). Ver destinoSesion().
+  if (destino !== 'guardar' && existsSync(SESION)) {
+    try {
+      if (destino === 'borrar') rmSync(SESION, { recursive: true, force: true });
+      else { const a = `${SESION}.apartada-${Date.now()}`; renameSync(SESION, a); err(`Sesión a medias apartada en ${a} (se puede borrar cuando la nueva funcione).`); }
+    } catch (e) { err(`### No pude retirar la sesión a medias (${e.message}). Antes de repetir, cambia de nombre la carpeta ${SESION}`); }
+  }
   bloqueo.soltar();
   process.exit(code);
 }
@@ -116,25 +126,85 @@ function abrirEnNavegador(ruta) {
   return new Promise((res) => execFile(cmd, args, { windowsHide: true }, (e) => res(process.platform === 'win32' ? true : !e)));
 }
 
-let nQr = 0, abierto = false, autenticado = false, listo = false;
+const QUITAR = 'Mira en el móvil → Ajustes → Dispositivos vinculados y, si aparece el que acabas de añadir, quítalo (los que ya tenías, no).';
+let nQr = 0, limite = null;
 
-const plazoQr = setTimeout(() => {
-  if (autenticado) return;
-  err('### No se escaneó ningún QR a tiempo. Vuelve a lanzarlo cuando tengas el móvil a mano.');
-  pagina({ estado: 'caducado' });
-  cerrar(3);
-}, ESPERA_QR_MS);
+const vinculacion = crearVinculacion({
+  plazos: { qr: ESPERA_QR_MS },
+  alCambiar: (fase) => {
+    paso(`fase: ${fase}`);
+    if (fase === 'sincronizando') {
+      err('QR escaneado. Sincronizando: no cierres nada ni escanees otro; puede tardar varios minutos.');
+      pagina({ estado: 'escaneado' });
+    }
+    if (fase === 'vinculado' && nQr === 0) err('Ya estabas vinculado: WhatsApp no ha pedido ningún QR. No hay nada que escanear.');
+  },
+  alTerminar: async ({ salida, fase, motivo }) => {
+    paso(`fin: salida ${salida} (estaba: ${fase})`);
+    const avisar = (estado, mensaje) => { pagina({ estado, mensaje }); return nQr && !SOLO_QR && !NO_ABRIR ? abrirEnNavegador(QR_HTML) : null; };
+    if (salida === SALIDA.vinculado && fase === 'vinculado') {
+      const me = client.info?.wid?.user ? `+${client.info.wid.user}` : null;
+      const quien = me ? `${me}${client.info.pushname ? ` (${client.info.pushname})` : ''}` : null;
+      if (quien) err(`LISTO. Vinculado como ${quien}.`);
+      else err('Vinculado: la sesión quedó guardada, aunque WhatsApp aún estaba sincronizando. La primera lectura de un chat tardará algo más de lo normal.');
+      if (nQr) pagina({ estado: 'listo', mensaje: quien ? `Vinculado como ${quien}.` : 'La sesión quedó guardada.' });
+      err('Comprueba en tu móvil → Ajustes → Dispositivos vinculados: debe aparecer un dispositivo nuevo.');
+    } else if (salida === SALIDA.sinEscanear) {
+      err('### No se escaneó ningún QR a tiempo. No se ha vinculado nada. Vuelve a lanzarlo cuando la persona tenga el móvil en la mano.');
+      await avisar('caducado');
+    } else if (salida === SALIDA.cerrada) {
+      err(`### WHATSAPP CERRÓ LA SESIÓN después del escaneo: ${motivo.texto} (logout_reason=${motivo.codigo ?? 'sin dato'}).`);
+      err(`### No enseño otro QR: escanear varias veces seguidas puede acabar en un bloqueo temporal. ${QUITAR}`);
+      await avisar('error', `WhatsApp cerró la sesión: ${motivo.texto}. No escanees otro código todavía. ${QUITAR}`);
+    } else if (salida === SALIDA.sinTerminar) {
+      err(`### El QR se escaneó, pero la sincronización no terminó en ${Math.round(PLAZOS.sincronizar / 60000)} minutos. ${QUITAR}`);
+      await avisar('error', `La sincronización no terminó a tiempo. No escanees otro código todavía. ${QUITAR}`);
+    } else if (salida === SALIDA.rechazada) {
+      err('### WhatsApp rechazó la sesión.');
+      await avisar('error', 'WhatsApp rechazó la sesión.');
+    } else if (salida === SALIDA.arranque) {
+      err('### WhatsApp Web tardó demasiado en cargar (la conexión o un ordenador muy cargado). No se ha vinculado nada.');
+      pagina({ estado: 'error', mensaje: 'WhatsApp Web no llegó a cargar. Pídele a Claude que lo vuelva a lanzar.' });
+    }
+    cerrar(salida, destinoSesion({ salida, fase }));
+  },
+});
+
+// La librería no avisa del escaneo: `authenticated` llega al final de la sincronización. Se le pregunta a la página.
+// Solo se lee si ya hay una cuenta (sí o no) y el estado del socket; el número no sale de la página.
+let ultimoEstado = null, mirando = false;
+const vigia = setInterval(async () => {
+  if (mirando || cerrando || !client.pupPage) return;
+  mirando = true;
+  try {
+    const v = await client.pupPage.evaluate(() => {
+      const pedir = (m) => { try { return window.require(m); } catch { return null; } };
+      const yo = pedir('WAWebUserPrefsMeUser');
+      let cuenta = false;
+      try { cuenta = !!(yo?.getMaybeMePnUser?.() || yo?.getMaybeMeLidUser?.()); } catch { /* aún sin cuenta */ }
+      return { cuenta, estado: pedir('WAWebBackendEventBus')?.BackendEventBus?.socketState ?? pedir('WAWebSocketModel')?.Socket?.state ?? null };
+    });
+    if (v.estado !== ultimoEstado) { ultimoEstado = v.estado; paso(`estado de WhatsApp Web: ${v.estado}`); }
+    if (escaneado(v)) vinculacion.escaneado();
+  } catch { /* la página está cargando o navegando: se vuelve a mirar */ } finally { mirando = false; }
+}, 2000);
 
 client.on('qr', async (qr) => {
+  if (!vinculacion.qr()) return;
   nQr += 1;
+  const n = nQr;
+  limite ??= Date.now() + ESPERA_QR_MS;
+  const hasta = hora(limite).slice(0, 5);
   try { asegurar(dirname(QR_PNG)); await QRCode.toFile(QR_PNG, qr, { width: 640, margin: 2, errorCorrectionLevel: 'M' }); }
   catch (e) { err(`No pude guardar la imagen del QR: ${e.message}`); }
-  try { pagina({ estado: 'qr', n: nQr, dataUrl: await QRCode.toDataURL(qr, { width: 640, margin: 2, errorCorrectionLevel: 'M' }) }); }
-  catch (e) { err(`No pude preparar la página del QR: ${e.message}`); }
-  err(`QR #${nQr}: escanéalo con el móvil (WhatsApp → Ajustes → Dispositivos vinculados → Vincular un dispositivo).`);
+  try {
+    const dataUrl = await QRCode.toDataURL(qr, { width: 640, margin: 2, errorCorrectionLevel: 'M' });
+    if (vinculacion.fase !== 'esperando' || n !== nQr) return;   // mientras se dibujaba, se escaneó o salió otro
+    pagina({ estado: 'qr', n, dataUrl, hasta });
+  } catch (e) { err(`No pude preparar la página del QR: ${e.message}`); }
+  paso(`QR #${n}, se puede escanear hasta las ${hasta}: en el móvil, WhatsApp → Ajustes → Dispositivos vinculados → Vincular un dispositivo.`);
   qrTerminal.generate(qr, { small: true }, (q) => console.error(q));
-  if (!abierto) {
-    abierto = true;
+  if (n === 1) {
     err(`La página del QR está en: ${QR_HTML} (y la imagen suelta, por si acaso, en ${QR_PNG})`);
     if (!SOLO_QR && !NO_ABRIR) {
       const ok = await abrirEnNavegador(QR_HTML);
@@ -143,47 +213,26 @@ client.on('qr', async (qr) => {
   }
   if (SOLO_QR) {
     err('--solo-qr: el QR sale correctamente. Termino sin vincular nada.');
-    clearTimeout(plazoQr);
-    cerrar(0);
+    vinculacion.terminar(SALIDA.vinculado);                      // fase «esperando»: la sesión vacía se retira abajo
   }
 });
 
-client.on('authenticated', () => {
-  autenticado = true;
-  clearTimeout(plazoQr);
-  if (nQr === 0) err('Ya estabas vinculado: WhatsApp no ha pedido ningún QR. No hay nada que escanear.');
-  else { err('QR escaneado. Terminando la vinculación: no cierres nada, puede tardar un minuto…'); pagina({ estado: 'escaneado' }); }
-  // WhatsApp Web a veces no emite `ready` aunque la sesión ya esté guardada: no se cuelga para siempre.
-  setTimeout(() => {
-    if (listo) return;
-    err('Vinculado: la sesión quedó guardada, aunque WhatsApp aún estaba sincronizando.');
-    pagina({ estado: 'listo', mensaje: 'La sesión quedó guardada.' });
-    err('La primera lectura de un chat tardará algo más de lo normal. Comprueba en tu móvil → Ajustes → Dispositivos vinculados.');
-    cerrar(0);
-  }, ESPERA_LISTO_MS);
-});
-client.on('auth_failure', (m) => { err('### WhatsApp rechazó la sesión:', m); pagina({ estado: 'error', mensaje: 'WhatsApp rechazó la sesión.' }); cerrar(2); });
+client.on('loading_screen', (p) => { paso(`sincronizando: ${p} %`); vinculacion.escaneado(); });
+client.on('authenticated', () => vinculacion.autenticado());
+client.on('auth_failure', () => vinculacion.terminar(SALIDA.rechazada));
+client.on('disconnected', () => { let url = null; try { url = client.pupPage?.url(); } catch { /* sin página */ } vinculacion.cerrada(url); });
+client.once('ready', () => vinculacion.listo());
 
-client.once('ready', () => {
-  listo = true;
-  const me = client.info?.wid?.user ? `+${client.info.wid.user}` : '(número no disponible)';
-  const nombre = client.info?.pushname ? ` (${client.info.pushname})` : '';
-  err(`LISTO. Vinculado como ${me}${nombre}.`);
-  if (nQr) pagina({ estado: 'listo', mensaje: `Vinculado como ${me}${nombre}.` });
-  err('Comprueba en tu móvil → Ajustes → Dispositivos vinculados: debe aparecer un dispositivo nuevo.');
-  cerrar(0);
-});
-
-err('Arrancando WhatsApp (sin ventana)… tarda unos segundos hasta que salga el QR.');
+err('Arrancando WhatsApp (sin ventana)… tarda unos segundos hasta que salga el QR; en un ordenador muy cargado, un par de minutos.');
 client.initialize().catch((e) => {
+  if (cerrando || vinculacion.fase === 'fin') return;            // al cerrar, la librería rechaza lo que tenía a medias
   const m = e?.message || String(e);
   if (/Could not find (Chrome|browser)/i.test(m)) {
     err('### FALTA EL CHROME DE PUPPETEER.');
     err(`### Arreglo: cd "${__dirname}" && npx puppeteer browsers install chrome`);
-    return cerrar(11);
+    return cerrar(11, 'borrar');
   }
   err('### initialize:', m);
-  if (/Waiting failed|timeout/i.test(m)) err('### WhatsApp Web tardó demasiado en cargar (suele ser la conexión). Vuelve a lanzarlo; no se ha vinculado nada.');
-  pagina({ estado: 'error', mensaje: 'WhatsApp Web no llegó a cargar. Pídele a Claude que lo vuelva a lanzar.' });
-  cerrar(1);
+  if (vinculacion.fase === 'sincronizando' || vinculacion.fase === 'vinculado') return;   // ya escaneado: manda su plazo
+  vinculacion.terminar(SALIDA.arranque);
 });
