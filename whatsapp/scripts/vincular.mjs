@@ -18,8 +18,8 @@
  *
  * Códigos de salida:
  *   0 vinculado (o --solo-qr correcto) · 1 error al arrancar · 2 WhatsApp rechazó la sesión · 3 no se escaneó a tiempo
- *   4 se escaneó y WhatsApp cerró la sesión · 5 se escaneó y no acabó de sincronizar a tiempo
  *   10 ya hay una sesión guardada (no se hace nada) · 11 falta el Chrome de puppeteer · 12 la sesión la usa otro proceso
+ *   16 WhatsApp cerró la sesión · 17 se escaneó y no acabó de sincronizar a tiempo (con estas dos, no se lanza otro QR)
  *
  * Nunca mates este proceso: corrompe la sesión. Se cierra solo.
  */
@@ -37,7 +37,7 @@ import { escribirPagina } from './lib/qr-pagina.mjs';
 import { tomarBloqueo } from './lib/bloqueo.mjs';
 import { limpiarPestanasRestauradas } from './lib/perfil.mjs';
 import { cerrarNavegadorColgado, hayRastro } from './lib/navegador-colgado.mjs';
-import { crearVinculacion, destinoSesion, escaneado, PLAZOS, SALIDA } from './lib/vinculacion.mjs';
+import { crearVinculacion, destinoSesion, escaneado, opcionesNavegador, PLAZOS, SALIDA } from './lib/vinculacion.mjs';
 
 const { Client, LocalAuth } = pkg;
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -47,7 +47,6 @@ const QR_HTML = join(process.env.WHATSAPP_SKILL_TMP || tmpdir(), 'whatsapp-skill
 const NO_ABRIR = process.argv.includes('--no-abrir');        // para pruebas: escribe la página pero no abre el navegador
 const pagina = (op) => { try { escribirPagina(QR_HTML, op); } catch (e) { err(`No pude escribir la página del QR: ${e.message}`); } };
 const ESPERA_QR_MS = parseInt(process.env.VINCULAR_ESPERA_QR_MS || String(PLAZOS.qr), 10);
-const ESPERA_NAVEGADOR_MS = 2 * 60 * 1000;                   // 30 s (lo de serie) no bastan en un ordenador muy cargado
 
 const SOLO_QR = process.argv.includes('--solo-qr');
 const FORZAR = process.argv.includes('--forzar-revincular');
@@ -92,8 +91,7 @@ const client = new Client({
   authStrategy: new LocalAuth({ clientId: CLIENT_ID, dataPath: dirSesion() }),
   webVersion: VW.version,
   webVersionCache: { type: 'local', path: dirCacheWeb() },
-  authTimeoutMs: ESPERA_NAVEGADOR_MS,
-  puppeteer: { headless: true, timeout: ESPERA_NAVEGADOR_MS, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
+  ...opcionesNavegador(),
 });
 
 // Guarda: la librería NO borra la sesión a nuestras espaldas.
@@ -153,7 +151,7 @@ const vinculacion = crearVinculacion({
       err('### No se escaneó ningún QR a tiempo. No se ha vinculado nada. Vuelve a lanzarlo cuando la persona tenga el móvil en la mano.');
       await avisar('caducado');
     } else if (salida === SALIDA.cerrada) {
-      err(`### WHATSAPP CERRÓ LA SESIÓN después del escaneo: ${motivo.texto} (logout_reason=${motivo.codigo ?? 'sin dato'}).`);
+      err(`### WHATSAPP CERRÓ LA SESIÓN${fase === 'esperando' || fase === 'arrancando' ? ' (no se llegó a ver el escaneo)' : ' después del escaneo'}: ${motivo.texto} (logout_reason=${motivo.codigo ?? 'sin dato'}).`);
       err(`### No enseño otro QR: escanear varias veces seguidas puede acabar en un bloqueo temporal. ${QUITAR}`);
       await avisar('error', `WhatsApp cerró la sesión: ${motivo.texto}. No escanees otro código todavía. ${QUITAR}`);
     } else if (salida === SALIDA.sinTerminar) {

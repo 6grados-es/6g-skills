@@ -15,8 +15,16 @@ export const PLAZOS = {
   listo: 2 * 60 * 1000,           // desde `authenticated`: WhatsApp Web a veces no llega a emitir `ready`
 };
 
-// Salidas propias de la vinculación (las demás, en references/salidas.md).
-export const SALIDA = { vinculado: 0, arranque: 1, rechazada: 2, sinEscanear: 3, cerrada: 4, sinTerminar: 5 };
+// 30 s (lo de serie en puppeteer y en la librería) no bastan para abrir Chrome en un ordenador muy cargado.
+export const ESPERA_NAVEGADOR_MS = 2 * 60 * 1000;
+export const opcionesNavegador = () => ({
+  authTimeoutMs: ESPERA_NAVEGADOR_MS,
+  puppeteer: { headless: true, timeout: ESPERA_NAVEGADOR_MS, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
+});
+
+// Salidas propias de la vinculación (las demás, en references/salidas.md). 16 y 17 no chocan con las del lector: ahí
+// el 4 y el 5 aconsejan reintentar, y tras un escaneo fallido no se lanza otro QR.
+export const SALIDA = { vinculado: 0, arranque: 1, rechazada: 2, sinEscanear: 3, cerrada: 16, sinTerminar: 17 };
 
 // Los motivos que distingue WhatsApp Web (su módulo interno WAWebLogoutReasonConstants, LOGOUT_REASON_CODE).
 const MOTIVOS = {

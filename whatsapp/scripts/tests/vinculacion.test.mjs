@@ -1,7 +1,7 @@
 // Plazos y finales de la vinculación, con un reloj de mentira. Nada de esto abre WhatsApp.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearVinculacion, destinoSesion, escaneado, motivoCierre, PLAZOS, SALIDA } from '../lib/vinculacion.mjs';
+import { crearVinculacion, destinoSesion, escaneado, motivoCierre, opcionesNavegador, PLAZOS, SALIDA } from '../lib/vinculacion.mjs';
 
 const MIN = 60 * 1000;
 function montar(plazos) {
@@ -90,4 +90,15 @@ test('la carpeta de sesión: se guarda solo si quedó vinculada, se aparta si se
   assert.equal(destinoSesion({ salida: SALIDA.arranque, fase: 'arrancando' }), 'borrar');
   assert.equal(destinoSesion({ salida: SALIDA.sinTerminar, fase: 'sincronizando' }), 'apartar');
   for (const fase of ['esperando', 'sincronizando', 'vinculado']) assert.equal(destinoSesion({ salida: SALIDA.cerrada, fase }), 'apartar');
+});
+
+test('Chrome y WhatsApp Web tienen 2 minutos para abrir, dentro del plazo de arranque', () => {
+  const o = opcionesNavegador();
+  assert.equal(o.puppeteer.timeout, 2 * MIN);       // «Timed out… WS endpoint» salía a los 30 s
+  assert.equal(o.authTimeoutMs, 2 * MIN);
+  assert.ok(o.puppeteer.timeout + o.authTimeoutMs < PLAZOS.arranque);
+});
+
+test('los finales tras un escaneo no comparten número con los del lector, que aconsejan reintentar', () => {
+  assert.deepEqual([SALIDA.cerrada, SALIDA.sinTerminar], [16, 17]);
 });
