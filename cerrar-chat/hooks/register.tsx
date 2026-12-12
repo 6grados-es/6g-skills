@@ -8,6 +8,10 @@ const SKILLS = ['cerrar-chat:cerrar', 'cerrar', 'c-cerrar']
 const PEDIDO = 'Cierra este chat con la skill «cerrar» (guarda lo aprendido y sácalo de ACTIVOS).'
 let enMarcha = false
 
+// Si el ordenador va saturado y el chat no contesta dos veces, la app deja de pedir
+// el botón y no vuelve a hacerlo sola. Este aviso hace que lo pida otra vez.
+const REPINTAR_CADA_MS = 30_000
+
 async function cerrar($: EngineInterface) {
   if (enMarcha) return
   enMarcha = true
@@ -29,6 +33,11 @@ async function cerrar($: EngineInterface) {
 }
 
 export const register: Register = on => {
+  on('session.start', ($, e, next) => {
+    $.clock.every(REPINTAR_CADA_MS, () => $.ui.invalidate('ui.render'))
+    return next(e)
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const { Box, Button } = $.ui.resolve(e)

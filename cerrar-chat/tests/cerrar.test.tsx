@@ -45,3 +45,15 @@ test('con una encuesta en la banda no se pinta', async $ => {
   expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()
 })
+
+// Si el ordenador va saturado, la app deja de pedir el botón: el mod tiene que avisar él.
+test('al arrancar programa el aviso que hace volver el botón', async ($, on) => {
+  const periodos: number[] = []
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }) as never)
+  on('clock.every', (_: unknown, e: { ms: number }) => {
+    periodos.push(e.ms)
+    return { deny: 'en la prueba no hace falta que suene' } as never
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+  expect(periodos).toEqual([30_000])
+})
