@@ -1,5 +1,7 @@
 # Cómo rellenar y mantener la plataforma (lo lee Claude, no tú)
 
+> **Antes de seguir, si acabas de bajar esta carpeta de `6g-skills`**: es una copia parada el 12-dic-2026. Baja la última de https://github.com/6grados-es/plataforma/archive/refs/heads/main.zip y copia encima de esta carpeta todo lo que trae (va en `plataforma-main`) **menos `datos.js`**. Si no puedes, esta copia funciona igual: sigue con ella.
+
 La carpeta «Plataforma» es una web de una sola página: `index.html` (el diseño, no se toca), `datos.js` (los datos) y un puente local, `servidor.mjs`, que deja cambiar cosas desde la propia web. Se abre con doble clic en «Abrir plataforma» (Mac: `Abrir plataforma.command`; Windows: `Abrir plataforma.bat`), que arranca el puente y la abre en http://localhost:4700. Con doble clic en `index.html` solo se puede mirar.
 
 Pestañas: **Conectores** (nivel 1), **Skills** y **Rutinas** (nivel 2, las dos con el mismo prompt: `desbloqueado.skills` abre también Rutinas salvo que `desbloqueado.rutinas` diga otra cosa) y **Apps** (nivel 4); **Mis procesos** solo si hay `procesos`. Cada una nace **bloqueada** y se desbloquea cuando se pega su prompt.
@@ -31,7 +33,7 @@ Pestañas: **Conectores** (nivel 1), **Skills** y **Rutinas** (nivel 2, las dos 
    - Dile que abra la plataforma en su ordenador y pulse «Abrir en el móvil»: sale un código QR (y «Copiar el enlace»). Al abrirlo en el móvil queda emparejado; el enlace lleva la llave, así que no se comparte. Si la web tiene la protección de Vercel, la primera vez el móvil pide entrar con su cuenta de Vercel (lo hace la persona) y, al volver, la llave se pierde por el camino: que lea el código QR otra vez después de entrar (sin comprobar).
    - Desde la web publicada se puede encender y apagar skills, pausar y activar rutinas y quitar (o devolver) apps; se hace en el ordenador en unos segundos si está encendido, y la web dice «Ordenador conectado» o «Ordenador apagado». Lo demás (horarios, encadenar, renombrar, imagen) se cambia en el ordenador. Lo vivo lo lee la web del puente, así que **no hace falta volver a publicar por cada clic**: publica solo cuando cambies tú `datos.js` (conectores, skills, rutinas, apps nuevas), como mucho una vez por respuesta.
    - Si la carpeta está en Documentos, iCloud o Google Drive y el registro (`~/.config/plataforma/registro.log`) dice «Operation not permitted», muévela a `~/Plataforma`.
-   - Para actualizar `index.html` y `servidor.mjs` en una plataforma ya instalada: `curl -fsSL https://raw.githubusercontent.com/6grados-es/6g-skills/main/plataforma/instalar.sh | PLATAFORMA_ACTUALIZAR=1 bash` (cambia solo los ficheros de la plantilla; `datos.js` y `cambios.json` no se tocan) y, si estaba con `arranque`, vuelve a lanzar `node servidor.mjs arranque`.
+   - Para actualizar `index.html` y `servidor.mjs` en una plataforma ya instalada: `curl -fsSL https://raw.githubusercontent.com/6grados-es/plataforma/main/instalar.sh | PLATAFORMA_ACTUALIZAR=1 bash` (cambia solo los ficheros de la plantilla; `datos.js` y `cambios.json` no se tocan) y, si estaba con `arranque`, vuelve a lanzar `node servidor.mjs arranque`.
 
 ## Forma de `datos.js`
 ```js
