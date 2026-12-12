@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// Comprueba los procesos de pasos numerados de datos.js antes de dar el alta por buena.
+// Uso: node comprobar.mjs <ruta a datos.js> [id del proceso]
+// Sale con 0 si todo cuadra; si no, lista cada fallo y sale con 1.
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const [ruta, soloId] = process.argv.slice(2);
+if (!ruta) { console.error('Uso: node comprobar.mjs <datos.js> [id del proceso]'); process.exit(2); }
+const ctx = { window: {} };
+try { vm.runInNewContext(fs.readFileSync(ruta, 'utf8'), ctx); }
+catch (e) { console.error('✗ datos.js no se puede leer como JavaScript: ' + e.message); process.exit(1); }
+const D = ctx.window.PLATAFORMA;
+if (!D) { console.error('✗ datos.js no define window.PLATAFORMA'); process.exit(1); }
+
+const fallos = [];
+const procs = (D.procesos || []).filter(p => !soloId || p.id === soloId);
+if (!procs.length) fallos.push(soloId ? `no hay ningún proceso con id «${soloId}»` : 'no hay procesos');
+const idsProc = new Set();
+for (const p of procs) {
+  const donde = `proceso «${p.nombre || p.id}»`;
+  if (!p.id) fallos.push(`${donde}: falta id`);
+  if (idsProc.has(p.id)) fallos.push(`${donde}: id repetido`); idsProc.add(p.id);
+  if (!p.nombre) fallos.push(`${donde}: falta nombre`);
+  if (!Array.isArray(p.fases) || !p.fases.length) { fallos.push(`${donde}: sin fases`); continue; }
+  const pasos = p.fases.flatMap(f => f.pasos || []);
+  const ids = new Set();
+  pasos.forEach((x, i) => {
+    const d = `${donde}, paso ${x.n || '?'} «${x.texto || ''}»`;
+    if (!x.id) fallos.push(`${d}: falta id`);
+    else if (ids.has(x.id)) fallos.push(`${d}: id repetido (${x.id})`); else ids.add(x.id);
+    if (!x.texto) fallos.push(`${d}: falta texto`);
+    if (x.tipo !== 'skill' && x.tipo !== 'persona') fallos.push(`${d}: tipo tiene que ser "skill" o "persona"`);
+    if (x.tipo === 'skill' && x.quien !== 'claude') fallos.push(`${d}: una skill va con quien "claude"`);
+    if (x.tipo === 'persona' && x.quien !== 'yo') fallos.push(`${d}: un paso de la persona va con quien "yo"`);
+    if (x.tipo === 'skill' && !x.skill) fallos.push(`${d}: una skill necesita su nombre en "skill"`);
+    if (x.tipo === 'skill' && (!Array.isArray(x.subpasos) || !x.subpasos.length)) fallos.push(`${d}: una skill lleva sus subpasos`);
+    if (!x.activador) fallos.push(`${d}: falta activador (qué lo pone en marcha)`);
+    if (!x.n) fallos.push(`${d}: falta n (su número)`);
+  });
+  // Los números van seguidos: desde 1 en la primera fase; una rama sigue desde donde se separa, sin saltos.
+  p.fases.forEach((f, fi) => {
+    const ps = f.pasos || [], ini = fi === 0 ? 1 : Number((ps[0] || {}).n) || 1;
+    ps.forEach((x, i) => { if (String(x.n) !== String(ini + i)) fallos.push(`${donde}: en «${f.titulo}» el paso ${i + 1} lleva n=${x.n} (tocaría ${ini + i})`); });
+  });
+  // Dos skills seguidas sin pausa entre medias son una sola (teoría de la pausa).
+  const prim = p.fases[0].pasos || [];
+  prim.forEach((x, i) => {
+    const s = prim[i + 1];
+    if (x.tipo === 'skill' && s && s.tipo === 'skill' && /^(Termina|Paso)\b/.test(s.activador || '') && !/llega|entra|cuando|día|hora/i.test(s.activador))
+      fallos.push(`${donde}: los pasos ${x.n} y ${s.n} son dos skills seguidas sin pausa entre medias: ¿no son una sola?`);
+  });
+  for (const e of p.ejecuciones || []) {
+    const d = `${donde}, caso «${e.nombre || e.id}»`;
+    if (!e.id || !e.nombre) fallos.push(`${d}: falta id o nombre`);
+    for (const [k, v] of Object.entries(e.pasos || {})) {
+      if (!ids.has(k)) fallos.push(`${d}: el paso «${k}» no existe en el proceso`);
+      if (!['hecho', 'en-marcha', 'pendiente'].includes(v)) fallos.push(`${d}: el paso «${k}» tiene estado «${v}» (vale hecho, en-marcha o pendiente)`);
+    }
+    for (const [k, v] of Object.entries(e.vence || {})) if (isNaN(Date.parse(v))) fallos.push(`${d}: vence de «${k}» no es una fecha`);
+  }
+}
+if (fallos.length) { fallos.forEach(f => console.log('✗ ' + f)); process.exit(1); }
+console.log(`✓ ${procs.length} proceso(s) en orden: ` + procs.map(p => `${p.nombre} (${p.fases.flatMap(f => f.pasos || []).length} pasos, ${(p.ejecuciones || []).length} casos)`).join(' · '));
