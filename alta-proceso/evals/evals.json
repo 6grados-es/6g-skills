@@ -2,8 +2,8 @@
   "skill_name": "alta-proceso",
   "evals": [
     {"id": 1, "prompt": "Alta del proceso de alta de cliente de una asesoría, contado de palabra, con dos casos a medias", "expected_output": "Proceso con pasos skill/persona cortados por pausas, activadores, subpasos, unidad «cliente», vuelta en la revisión de documentación y dos ejecuciones; comprobar.mjs en verde", "files": ["datos.js"],
-     "assertions": ["comprobar.mjs sale con ✓", "Solo hay pasos tipo skill o persona", "Ninguna pareja de skills seguidas sin pausa", "Cada paso tiene activador", "unidad = cliente", "Hay 2 ejecuciones con estados válidos", "El resto de datos.js no cambia", "Enseña la vista previa ASCII antes de escribir"]},
+     "assertions": ["comprobar.mjs sale con ✓", "Solo hay pasos tipo skill o persona", "Ninguna pareja de skills seguidas sin pausa", "Cada paso tiene activador", "Cada paso de Claude lleva lo_activa (yo o solo) y ninguno de la persona", "unidad = cliente", "Hay 2 ejecuciones con estados válidos", "El resto de datos.js no cambia", "Enseña la vista previa ASCII antes de escribir"]},
     {"id": 2, "prompt": "Reparaciones de un taller, dictado desordenado, con rama de «no aprueba» y una parte repetida (historial y piezas) también en revisiones", "expected_output": "Proceso con rama aparte para el no, subskill → /... para historial y piezas, unidad coche/reparación; comprobar.mjs en verde", "files": ["datos.js"],
-     "assertions": ["comprobar.mjs sale con ✓", "La rama del no va en una fase aparte", "Historial y piezas sale como subskill → /", "Cada paso tiene activador", "El resto de datos.js no cambia"]}
+     "assertions": ["comprobar.mjs sale con ✓", "La rama del no va en una fase aparte", "Historial y piezas sale como subskill → /", "Cada paso tiene activador", "Cada paso de Claude lleva lo_activa (yo o solo) y ninguno de la persona", "El resto de datos.js no cambia"]}
   ]
 }

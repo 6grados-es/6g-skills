@@ -13,7 +13,7 @@ catch (e) { console.error('✗ datos.js no se puede leer como JavaScript: ' + e.
 const D = ctx.window.PLATAFORMA;
 if (!D) { console.error('✗ datos.js no define window.PLATAFORMA'); process.exit(1); }
 
-const fallos = [];
+const fallos = [], avisos = [];   // un aviso no impide el alta: los procesos de antes del 14-dic-2026 no llevan lo_activa
 const procs = (D.procesos || []).filter(p => !soloId || p.id === soloId);
 if (!procs.length) fallos.push(soloId ? `no hay ningún proceso con id «${soloId}»` : 'no hay procesos');
 const idsProc = new Set();
@@ -35,6 +35,11 @@ for (const p of procs) {
     if (x.tipo === 'persona' && x.quien !== 'yo') fallos.push(`${d}: un paso de la persona va con quien "yo"`);
     if (x.tipo === 'skill' && !x.skill) fallos.push(`${d}: una skill necesita su nombre en "skill"`);
     if (x.tipo === 'skill' && (!Array.isArray(x.subpasos) || !x.subpasos.length)) fallos.push(`${d}: una skill lleva sus subpasos`);
+    if (x.tipo === 'skill' && !['yo', 'solo'].includes(x.lo_activa)) {
+      const t = `${d}: lo_activa tiene que ser "yo" (la lanza la persona) o "solo" (arranca sin ella)`;
+      if (x.lo_activa === undefined) avisos.push(t); else fallos.push(t);
+    }
+    if (x.tipo === 'persona' && x.lo_activa !== undefined) fallos.push(`${d}: un paso de la persona no lleva lo_activa`);
     if (!x.activador) fallos.push(`${d}: falta activador (qué lo pone en marcha)`);
     if (!x.n) fallos.push(`${d}: falta n (su número)`);
   });
@@ -60,5 +65,6 @@ for (const p of procs) {
     for (const [k, v] of Object.entries(e.vence || {})) if (isNaN(Date.parse(v))) fallos.push(`${d}: vence de «${k}» no es una fecha`);
   }
 }
+avisos.forEach(a => console.log('⚠ ' + a));
 if (fallos.length) { fallos.forEach(f => console.log('✗ ' + f)); process.exit(1); }
 console.log(`✓ ${procs.length} proceso(s) en orden: ` + procs.map(p => `${p.nombre} (${p.fases.flatMap(f => f.pasos || []).length} pasos, ${(p.ejecuciones || []).length} casos)`).join(' · '));

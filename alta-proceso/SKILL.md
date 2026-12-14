@@ -5,7 +5,7 @@ description: Da de alta un proceso de trabajo en «Mis procesos» de tu platafor
 
 # Alta de un proceso
 
-Convierte un proceso de trabajo en un proceso de «Mis procesos» de la plataforma, con el formato de pasos numerados. El fin es que la persona vea, de un vistazo, qué hace Claude, qué hace ella, qué pone en marcha cada paso y en qué paso está cada caso; y que después se puedan crear las skills que falten, una por paso de Claude.
+Convierte un proceso de trabajo en un proceso de «Mis procesos» de la plataforma, con el formato de pasos numerados. El fin es que la persona vea, de un vistazo, qué hace Claude, qué hace ella, qué pone en marcha cada paso (y si lo lanza ella o arranca solo) y en qué paso está cada caso; y que después se puedan crear las skills que falten, una por paso de Claude.
 
 Se lanza: a demanda.
 
@@ -38,6 +38,7 @@ Un trozo que se repite en varios sitios y se hace igual (revisar con un juez, ha
 4. **Para cada paso**, apunta:
    - título corto (lo que pasa, no el nombre técnico);
    - activador: qué lo pone en marcha. El primero, el evento de fuera; los siguientes, casi siempre «Paso N: <título>» o «Termina el paso N». Si es una revisión con juez, «Termina el paso N, con el juez pasado»;
+   - si es skill, **quién la pone en marcha** (`lo_activa`): `yo` si la persona la lanza a mano (pulsa «Ejecutar», se lo pide a Claude, acepta algo) o `solo` si arranca sin ella (una hora, un correo que entra, acaba una reunión). No es lo mismo que quién la hace: «Agendar la sesión» lo hace Claude, pero si hay que pedírselo, lo activa la persona. Si no queda claro, pregúntalo: «¿Esto se lo pides tú o arranca solo?». En la duda, `yo`: es peor creer que algo sale solo y que no salga;
    - si es skill, su nombre (en minúsculas y con guiones, p. ej. `presupuesto-borrador`) y sus subpasos en orden;
    - si desde ese paso se puede volver atrás o repetir, la vuelta («Con observaciones, vuelve al paso anterior», «Si falta algo, se le pide otra vez y se repite este paso»);
    - `por_crear` si esa skill aún no existe (lo normal en un alta).
@@ -54,13 +55,15 @@ Un trozo que se repite en varios sitios y se hace igual (revisar con un juez, ha
           1.3 Revisa con el juez → /juez
     2  🧍 Visita la obra y sube fotos y medidas
           🚪 Paso 1: Recepción del encargo
-    3  🤖 Borrador del presupuesto          /presupuesto-borrador  [4]  por crear
-          🚪 Termina el paso 2
+    3  🧍→🤖 Borrador del presupuesto       /presupuesto-borrador  [4]  por crear
+          🚪 Lo activas tú: se lo pides a Claude con las medidas subidas
           …
     4  🧍 Revisa y envía
           🚪 Termina el paso 3, con el juez pasado
           ↺ Con observaciones, vuelve al paso anterior
    ```
+
+   `🤖` arranca solo, `🧍→🤖` lo activa la persona y lo hace Claude, `🧍` lo hace la persona.
 
    Espera su visto bueno o sus cambios. Cuando corrija, repinta el proceso entero, no solo lo cambiado.
 7. **Escríbelo** (ver «Formato» abajo). Toca solo el proceso nuevo; no cambies los demás procesos ni otras pestañas. Si ya existe un proceso con ese `id`, lo reemplazas solo con el ok de la persona.
@@ -94,10 +97,14 @@ Cada proceso va en `procesos` de `window.PLATAFORMA`:
     { titulo: 'Paso a paso', pasos: [
       { id: 'p1', n: '1', texto: 'Recepción del encargo', quien: 'claude', tipo: 'skill',
         skill: 'presupuesto-recepcion', por_crear: true,
-        activador: 'Entra un correo pidiendo presupuesto',
+        activador: 'Entra un correo pidiendo presupuesto', lo_activa: 'solo',
         subpasos: ['Crea la carpeta del presupuesto', 'Saca del correo dirección, plazos y contacto', 'Revisa con el juez → /juez'] },
       { id: 'p2', n: '2', texto: 'Visita la obra y sube fotos y medidas', quien: 'yo', tipo: 'persona',
         activador: 'Paso 1: Recepción del encargo' },
+      { id: 'p3', n: '3', texto: 'Borrador del presupuesto', quien: 'claude', tipo: 'skill',
+        skill: 'presupuesto-borrador', por_crear: true,
+        activador: 'Se lo pides a Claude con las medidas subidas', lo_activa: 'yo',
+        subpasos: ['Calcula las partidas', 'Redacta el presupuesto', 'Lo deja en borrador', 'Revisa con el juez → /juez'] },
       { id: 'p4', n: '4', texto: 'Revisa y envía', quien: 'yo', tipo: 'persona',
         activador: 'Termina el paso 3, con el juez pasado', vuelta: 'Con observaciones, vuelve al paso anterior' }
     ] },
@@ -111,6 +118,7 @@ Cada proceso va en `procesos` de `window.PLATAFORMA`:
 Reglas del formato:
 
 - `quien` es `claude` en una skill y `yo` en un paso de la persona; `tipo`, `skill` o `persona`. Así salen el robot y la persona en blanco y negro.
+- `lo_activa` va en todos los pasos de Claude y en ninguno de la persona: `'yo'` (lo lanza la persona: sale persona → robot y «Lo activas tú: …») o `'solo'` (arranca sin ella). El `activador` se escribe para que se lea bien detrás de «Lo activas tú:» («Se lo pides a Claude…», «Aceptas sus pasos…»). Si la plataforma no pinta la flecha, o `validar` dice «campo desconocido «lo_activa»», está sin actualizar: baja `index.html` y la carpeta `procesos/` de la última versión (https://github.com/6grados-es/plataforma), sin tocar `datos.js` ni `procesos/mis-procesos.json`.
 - `n` va como texto: seguido desde 1 en la primera fase; una rama sigue la cuenta desde donde se separa (si se separa tras el paso 2, empieza en 3), sin saltos.
 - `secuencial: true` cuando los pasos van en orden y las ramas van después del camino principal (pulsar una casilla de la tabla marca hecho todo lo de antes). `false` cuando una rama sustituye a pasos del camino principal (el cliente dice que no y no hay reparación): con `true`, ese caso saldría con pasos marcados que no pasaron.
 - Los subpasos son frases cortas en el orden en que pasan; el que llama a otra skill acaba en `→ /nombre`.
