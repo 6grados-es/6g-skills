@@ -1,4 +1,4 @@
-# Skill «whatsapp» (versión 2.4.0)
+# Skill «whatsapp» (versión 2.6.0)
 
 Con esta skill, Claude puede trabajar con tu WhatsApp:
 
@@ -7,10 +7,10 @@ Con esta skill, Claude puede trabajar con tu WhatsApp:
 - **Buscar** a una persona o un grupo por nombre o por número de teléfono.
 - **Descargar** documentos, fotos, vídeos y audios que te hayan mandado.
 - **Transcribir** las notas de voz y los audios.
-- **Dejarte un mensaje escrito** y abierto en la app de WhatsApp, con el contacto ya puesto, para que lo envíes tú. Si hay dos personas con ese nombre, te pregunta cuál.
+- **Enviar un mensaje cuando se lo pides** («envíale a Marta que llego tarde»), o dejártelo escrito y abierto en la app para que lo envíes tú («ábreme un WhatsApp para Marta»). Si hay dos personas con ese nombre, te pregunta cuál.
 - **Recordar quién es quién** (qué número es cada persona) en un fichero que solo vive en tu ordenador.
 
-Lo que **nunca** hace: enviar mensajes por su cuenta, marcar nada como leído, ni leer chats que no le pidas. Antes de leer, conviene que sepas dos cosas, que están explicadas más abajo: el riesgo de usar una herramienta no oficial y que los audios se transcriben en tu propio ordenador (solo salen fuera si tú eliges un servicio externo).
+Lo que **nunca** hace: enviar algo que no le hayas pedido, marcar nada como leído, ni leer chats que no le pidas. Antes de leer, conviene que sepas dos cosas, que están explicadas más abajo: el riesgo de usar una herramienta no oficial y que los audios se transcriben en tu propio ordenador (solo salen fuera si tú eliges un servicio externo).
 
 > Funciona en **Claude Code** (la aplicación de escritorio o la terminal) instalado en tu ordenador. No funciona en la web de claude.ai, porque esa corre en la nube y no ve tu WhatsApp.
 
@@ -32,7 +32,7 @@ En Mac es igual (Terminal en vez de PowerShell). La skill queda en `~\.claude\sk
 
 ## Enlazar tu WhatsApp (solo si quieres que Claude lea chats)
 
-**Léelo antes.** La skill entra en tu WhatsApp como un «dispositivo vinculado», igual que WhatsApp Web, pero con una librería **no oficial** (`whatsapp-web.js`). WhatsApp no la autoriza en sus condiciones de uso. Solo lee y nunca envía, y no hay datos de que solo leer se castigue, pero el riesgo no es cero: WhatsApp podría restringir o bloquear el número, y en un número personal un bloqueo puede ser permanente. **Si ese número es imprescindible para tu trabajo, no lo enlaces** y usa el modo borrador o exporta los chats a mano (en el móvil: chat, los tres puntos, Más, Exportar chat).
+**Léelo antes.** La skill entra en tu WhatsApp como un «dispositivo vinculado», igual que WhatsApp Web, pero con una librería **no oficial** (`whatsapp-web.js`). WhatsApp no la autoriza en sus condiciones de uso. Esta conexión solo lee y nunca envía (los mensajes que pides enviar salen desde tu app de WhatsApp), y no hay datos de que solo leer se castigue, pero el riesgo no es cero: WhatsApp podría restringir o bloquear el número, y en un número personal un bloqueo puede ser permanente. **Si ese número es imprescindible para tu trabajo, no lo enlaces** y usa el modo borrador o exporta los chats a mano (en el móvil: chat, los tres puntos, Más, Exportar chat).
 
 Si decides seguir:
 
@@ -81,6 +81,12 @@ Si prefieres un servicio externo (más rápido en ordenadores lentos), se puede 
 ## Para quien mantiene la skill
 
 `SKILL.md` es lo que lee Claude. Código en `scripts/`; tests con `node --test tests/<fichero>.test.mjs` (de uno en uno). `references/pruebas.md` dice qué está probado y qué no. La librería va copiada y adaptada en `scripts/vendor/` (ver su `NOTICE-6grados.md`).
+
+### Qué cambia en la 2.6.0
+
+- **Claude envía el mensaje cuando se lo pides.** Antes, aunque dijeras «mándaselo», lo dejaba en borrador. Ahora abre el mensaje en tu app de WhatsApp, comprueba el contacto y el texto y lo envía. Si el texto lo ha redactado él, te lo enseña antes. «Ábreme» o «prepárame» siguen dejando solo el borrador.
+- Hace falta la app de WhatsApp de escritorio y dar a Claude el control del ordenador; si no, se queda en borrador. Probado en un Windows; en Mac, sin probar.
+- La 2.5.0 (arreglos al enlazar) está en pruebas y no se ha publicado.
 
 ### Qué cambia en la 2.4.0
 

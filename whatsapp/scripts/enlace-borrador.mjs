@@ -5,7 +5,7 @@
  *   node enlace-borrador.mjs "Hola Marta, te confirmo la cita." 600111222       # por teléfono
  *   node enlace-borrador.mjs "Hola Marta…" "Marta" --abrir                         # por NOMBRE (personas frecuentes)
  *   node enlace-borrador.mjs "Hola…" --sin-contacto --abrir                        # sin contacto: solo si la persona lo pide
- * El texto se codifica (tildes, comas, saltos de línea). No envía nada: el envío lo pulsa la persona.
+ * El texto se codifica (tildes, comas, saltos de línea). Este script no envía nada: después pulsa la persona o, si lo pidió, Claude (SKILL.md, «Modo enviar»).
  * No necesita sesión ni instalar la librería de WhatsApp.
  *
  * El contacto va puesto siempre: sin teléfono ni nombre sale con 2, salvo --sin-contacto (lo pidió la persona).
@@ -94,7 +94,7 @@ if (abrir) {
   const [cmd, args] = ordenAbrir(donde, url);
   execFile(cmd, args, { windowsHide: true }, (e) => {
     if (e) { console.error(`### no pude abrir ${donde === 'app' ? 'la app' : 'el navegador'}: ${e.message}`); process.exit(1); }
-    console.error(donde === 'app' ? 'Abierto en la aplicación de WhatsApp. El envío lo pulsa la persona.'
+    console.error(donde === 'app' ? 'Abierto en la aplicación de WhatsApp, sin enviar. Si la persona pidió enviarlo, sigue con «Modo enviar» de SKILL.md; no abras el enlace otra vez (duplica el texto).'
       : 'Abierto en WhatsApp Web, en el navegador. El envío lo pulsa la persona. Antes de pedir una lectura, que cierre esa pestaña (dos WhatsApp Web a la vez chocan).');
   });
 }

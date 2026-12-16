@@ -2,7 +2,7 @@
 
 Esta skill lee un WhatsApp que puede contener datos personales de terceros (en una gestoría, de los clientes). Reglas y razones:
 
-- **Solo lectura, nunca envía.** Un mensaje enviado sale con el nombre del usuario y no se puede deshacer. El código no tiene ninguna función de envío; el modo borrador solo abre la app con el texto puesto.
+- **Solo se envía lo que el usuario pide en el chat.** Un mensaje enviado sale con su nombre y no se puede deshacer, así que antes se comprueban contacto y texto, y si el texto lo redactó Claude, se le enseña. El código no tiene ninguna función de envío: los scripts abren la app con el texto puesto y Claude pulsa Intro con el control del ordenador. La conexión enlazada solo lee.
 - **Solo lo pedido, por nombre o número.** Leer «por si acaso» es tratar datos que nadie necesita. `--listar` identifica; no explora.
 - **Salida cruda en carpeta temporal** (`<carpeta temporal del sistema>/whatsapp-skill/<fecha>/`). Se borra sola a las 24 h y con `node leer-chat.mjs --borrar-temporales`. No se copia a memoria de Claude, notas, resúmenes en ficheros, historial, la nube ni ninguna otra herramienta: son mensajes de terceros. De una conversación puede salir una tarea; se guarda la tarea, no el chat.
 - **Adjuntos** a la carpeta que elija el usuario (por defecto Descargas): son suyos desde ese momento; la skill no los copia a ningún otro sitio.
