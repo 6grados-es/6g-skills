@@ -66,6 +66,8 @@ Un trozo que se repite en varios sitios y se hace igual (revisar con un juez, ha
    `🤖` arranca solo, `🧍→🤖` lo activa la persona y lo hace Claude, `🧍` lo hace la persona.
 
    Espera su visto bueno o sus cambios. Cuando corrija, repinta el proceso entero, no solo lo cambiado.
+
+   **Entrevista en vivo** (la persona cuenta el proceso en una sesión, con alguien delante, o pide verlo mientras lo cuenta): no esperes al final. En cuanto tengas el marco y los primeros pasos, escríbelo ya (paso 7) y ábreselo (paso 9), aunque esté a medias; después sigue preguntando, de una en una, y guarda y repinta tras cada respuesta que cambie algo, sin pedir permiso cada vez. Lo que aún no sepas va como paso de persona con el texto «Por completar: <qué falta>», para que se vea el hueco. Al acabar, enséñalo entero y pide el visto bueno como siempre.
 7. **Escríbelo** (ver «Formato» abajo). Toca solo el proceso nuevo; no cambies los demás procesos ni otras pestañas. Si ya existe un proceso con ese `id`, lo reemplazas solo con el ok de la persona.
    - **Si la plataforma tiene la carpeta `procesos/`** (el paquete de «Mis procesos»): escribe el proceso en `procesos/mis-procesos.json` (formato de `procesos/procesos.schema.json`: `{ "version": 1, "procesos": [ … ] }`, sin `ejecuciones`) y ponlo en la plataforma con `node procesos/procesos.mjs instalar procesos/mis-procesos.json`. Ese archivo es la copia de sus procesos: se guarda.
    - **Si no la tiene**: escríbelo directamente en `procesos` de `datos.js`.
