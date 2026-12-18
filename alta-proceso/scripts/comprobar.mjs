@@ -40,6 +40,8 @@ for (const p of procs) {
       if (x.lo_activa === undefined) avisos.push(t); else fallos.push(t);
     }
     if (x.tipo === 'persona' && x.lo_activa !== undefined) fallos.push(`${d}: un paso de la persona no lleva lo_activa`);
+    if (x.lo_revisa !== undefined && (x.lo_revisa !== 'yo' || x.tipo !== 'skill')) fallos.push(`${d}: lo_revisa solo puede ser "yo" y solo en una skill`);
+    if ((x.lo_revisa === 'yo') !== !!x.revision) fallos.push(`${d}: lo_revisa y revision van juntos (revision dice qué hace la persona al revisarlo)`);
     if (!x.activador) fallos.push(`${d}: falta activador (qué lo pone en marcha)`);
     if (!x.n) fallos.push(`${d}: falta n (su número)`);
   });
@@ -52,7 +54,9 @@ for (const p of procs) {
   const prim = p.fases[0].pasos || [];
   prim.forEach((x, i) => {
     const s = prim[i + 1];
-    if (x.tipo === 'skill' && s && s.tipo === 'skill' && /^(Termina|Paso)\b/.test(s.activador || '') && !/llega|entra|cuando|día|hora/i.test(s.activador))
+    if (x.tipo === 'skill' && s && s.tipo === 'persona' && /^\s*(revis|aprueb|aprob|corrig|valid|da el visto|da el ok)/i.test(s.texto || ''))
+      avisos.push(`${donde}: el paso ${s.n} «${s.texto}» parece la revisión del ${x.n}: si solo mira, corrige o envía lo que hizo Claude, es el mismo paso con lo_revisa`);
+    if (x.tipo === 'skill' && !x.lo_revisa && s && s.tipo === 'skill' && /^(Termina|Paso)\b/.test(s.activador || '') && !/llega|entra|cuando|día|hora/i.test(s.activador))
       fallos.push(`${donde}: los pasos ${x.n} y ${s.n} son dos skills seguidas sin pausa entre medias: ¿no son una sola?`);
   });
   for (const e of p.ejecuciones || []) {
@@ -60,7 +64,7 @@ for (const p of procs) {
     if (!e.id || !e.nombre) fallos.push(`${d}: falta id o nombre`);
     for (const [k, v] of Object.entries(e.pasos || {})) {
       if (!ids.has(k)) fallos.push(`${d}: el paso «${k}» no existe en el proceso`);
-      if (!['hecho', 'en-marcha', 'pendiente'].includes(v)) fallos.push(`${d}: el paso «${k}» tiene estado «${v}» (vale hecho, en-marcha o pendiente)`);
+      if (!['hecho', 'por-revisar', 'en-marcha', 'pendiente'].includes(v)) fallos.push(`${d}: el paso «${k}» tiene estado «${v}» (vale hecho, por-revisar, en-marcha o pendiente)`);
     }
     for (const [k, v] of Object.entries(e.vence || {})) if (isNaN(Date.parse(v))) fallos.push(`${d}: vence de «${k}» no es una fecha`);
   }
