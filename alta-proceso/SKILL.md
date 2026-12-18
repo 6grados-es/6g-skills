@@ -44,7 +44,8 @@ Un trozo que se repite en varios sitios y se hace igual (revisar con un juez, ha
    - si es skill, su nombre (en minúsculas y con guiones, p. ej. `presupuesto-borrador`) y sus subpasos en orden;
    - si es skill, **si la persona lo revisa al acabar** (`lo_revisa: 'yo'`) y qué hace al revisarlo (`revision`: «Lo lees, lo corriges y lo envías»). Si nadie lo mira, no se pone ninguno de los dos;
    - si desde ese paso se puede volver atrás o repetir, la vuelta («Con observaciones, vuelve al paso anterior», «Si falta algo, se le pide otra vez y se repite este paso»);
-   - `por_crear` si esa skill aún no existe (lo normal en un alta).
+   - `por_crear` si esa skill aún no existe (lo normal en un alta). No lo des por sabido: busca su `SKILL.md`. Va con la etiqueta aunque la vayas a crear justo después; se quita cuando la skill está, no cuando está prometida. Con el paquete `procesos/`, `instalar` lo mira en el disco y lo pone o lo quita solo;
+   - `se_sabe`: de dónde se sabe que ese paso está hecho, con el sitio y la señal exactos («Google Calendar: la cita existe con fecha futura», «Gmail, Enviados: correo a esa persona con el PDF adjunto», «carpeta Menús: existe su archivo»). De ahí sale la tabla de casos: sin una señal buena, la tabla miente a la primera semana. Pregúntalo si no lo ves claro («¿Dónde lo miras tú para saber si ya está?») y compruébalo con un caso real. Si solo lo sabe la persona, pon «lo dice ella».
 5. **Pregunta poco y bien.** Una o dos preguntas a la vez, cortas y habladas. Mejor proponer y que corrija («Entiendo que después de mandar el borrador esperas a que el cliente conteste: ¿es así?») que preguntar en abierto («¿Qué pasa después?»). Si algo no queda claro tras dos vueltas, déjalo marcado y sigue: un proceso a medias que se ve es mejor que uno perfecto que no llega.
 6. **Enséñalo antes de escribirlo**, en el chat y entero, con este formato:
 
@@ -101,6 +102,7 @@ Cada proceso va en `procesos` de `window.PLATAFORMA`:
       { id: 'p1', n: '1', texto: 'Recepción del encargo', quien: 'claude', tipo: 'skill',
         skill: 'presupuesto-recepcion', por_crear: true,
         activador: 'Entra un correo pidiendo presupuesto', lo_activa: 'solo',
+        se_sabe: 'Carpeta Presupuestos: existe la del cliente con su ficha',
         subpasos: ['Crea la carpeta del presupuesto', 'Saca del correo dirección, plazos y contacto', 'Revisa con el juez → /juez'] },
       { id: 'p2', n: '2', texto: 'Visita la obra y sube fotos y medidas', quien: 'yo', tipo: 'persona',
         activador: 'Paso 1: Recepción del encargo' },

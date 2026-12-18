@@ -4,6 +4,8 @@
 // Sale con 0 si todo cuadra; si no, lista cada fallo y sale con 1.
 import fs from 'node:fs';
 import vm from 'node:vm';
+import os from 'node:os';
+import path from 'node:path';
 
 const [ruta, soloId] = process.argv.slice(2);
 if (!ruta) { console.error('Uso: node comprobar.mjs <datos.js> [id del proceso]'); process.exit(2); }
@@ -16,6 +18,14 @@ if (!D) { console.error('✗ datos.js no define window.PLATAFORMA'); process.exi
 const fallos = [], avisos = [];   // un aviso no impide el alta: los procesos de antes del 14-dic-2026 no llevan lo_activa
 const procs = (D.procesos || []).filter(p => !soloId || p.id === soloId);
 if (!procs.length) fallos.push(soloId ? `no hay ningún proceso con id «${soloId}»` : 'no hay procesos');
+// Una skill existe si está su SKILL.md en ~/.claude/skills, en un plugin, en la `ruta` de la pestaña Skills o en PLATAFORMA_SKILLS.
+const claude = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+const casa = r => String(r || '').replace(/^~(?=[\\/]|$)/, os.homedir()).replace(/%USERPROFILE%/i, os.homedir());
+const hijas = c => { try { return fs.readdirSync(c, { withFileTypes: true }).filter(x => !x.isFile() && !x.name.startsWith('.')).map(x => path.join(c, x.name)); } catch { return []; } };
+const sitios = [path.join(claude, 'skills'), ...(process.env.PLATAFORMA_SKILLS || '').split(path.delimiter).filter(Boolean).map(casa), ...(D.skills || []).filter(s => s.ruta).map(s => path.dirname(casa(s.ruta).replace(/[\\/]SKILL\.md$/i, '')))];
+let nivel = [path.join(claude, 'plugins')];
+for (let i = 0; i < 6; i++) { nivel = nivel.flatMap(hijas).filter(x => !/node_modules$/.test(x)); sitios.push(...nivel.filter(x => path.basename(x) === 'skills')); nivel = nivel.filter(x => path.basename(x) !== 'skills'); }
+const existe = n => sitios.some(c => fs.existsSync(path.join(c, n, 'SKILL.md')));
 const idsProc = new Set();
 for (const p of procs) {
   const donde = `proceso «${p.nombre || p.id}»`;
@@ -42,6 +52,8 @@ for (const p of procs) {
     if (x.tipo === 'persona' && x.lo_activa !== undefined) fallos.push(`${d}: un paso de la persona no lleva lo_activa`);
     if (x.lo_revisa !== undefined && (x.lo_revisa !== 'yo' || x.tipo !== 'skill')) fallos.push(`${d}: lo_revisa solo puede ser "yo" y solo en una skill`);
     if ((x.lo_revisa === 'yo') !== !!x.revision) fallos.push(`${d}: lo_revisa y revision van juntos (revision dice qué hace la persona al revisarlo)`);
+    if (x.tipo === 'skill' && x.skill && !x.por_crear && !existe(x.skill)) fallos.push(`${d}: la skill «${x.skill}» no existe en este ordenador: ponle por_crear: true`);
+    if (x.tipo && !x.se_sabe) avisos.push(`${d}: falta se_sabe (de dónde se sabe que está hecho)`);
     if (!x.activador) fallos.push(`${d}: falta activador (qué lo pone en marcha)`);
     if (!x.n) fallos.push(`${d}: falta n (su número)`);
   });
