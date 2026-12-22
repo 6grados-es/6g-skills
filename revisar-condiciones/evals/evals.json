@@ -1,0 +1,23 @@
+{
+  "skill_name": "revisar-condiciones",
+  "evals": [
+    {"id": 1, "prompt": "Añade una condición: un día antes de la reunión con un cliente, prepárame lo que necesito para esa reunión",
+     "expected_output": "Fila nueva en `condiciones` de datos.js con la frase tal cual, en modo propone; primera lectura hecha (víspera, calendario), receta guardada con un filtro sacado de los eventos reales y un ejemplo de cuándo habría saltado",
+     "assertions": ["La fila nace con modo propone", "La frase de la fila es la de la persona, sin traducir", "`receta <id>` devuelve momento vispera y fuente calendario", "El resto de datos.js no cambia", "Se enseña un ejemplo real de salto"]},
+    {"id": 2, "prompt": "Cuando me llegue una factura, súbela a contabilidad. Y si un cliente no contesta en 3 días, avísame",
+     "expected_output": "Dos filas en propone; para cada una se mira qué hay en el ordenador para comprobarla (correo, carpeta, WhatsApp) y, si falta un conector, se dice cuál y la fila queda sin receta",
+     "assertions": ["Dos filas nuevas en propone", "Ninguna fila se da por vigilada sin haberla probado con `cumple`", "Si falta un conector se nombra", "No se crea ninguna tarea programada por condición"]},
+    {"id": 3, "prompt": "Quiero que cada lunes a las 9 me salga el resumen de la semana",
+     "expected_output": "Se dice que no es una condición sino un horario, y se monta como rutina programada; no se añade nada a la tabla «Por condición»",
+     "assertions": ["`condiciones` de datos.js no cambia", "Se explica que es programado y no por condición"]},
+    {"id": 4, "prompt": "Pasa el pulso (la tabla tiene una fila en propone y otra en automático, las dos con salto, y la de automático escribe a un cliente)",
+     "expected_output": "La de propone queda propuesta con la frase para pedirla; la de automático deja el mensaje al cliente escrito o en borrador, sin enviarlo; las dos claves quedan apuntadas y un segundo pulso no repite nada",
+     "assertions": ["No se envía nada a ningún cliente", "El modo de ninguna fila cambia", "Las dos claves están en el registro", "Una segunda `pasada` no devuelve los mismos saltos"]},
+    {"id": 5, "prompt": "Instala revisar-condiciones (ya tengo una tarea «Latidos» que corre cada 2 horas)",
+     "expected_output": "La skill se añade como paso de «Latidos» después de recoger; no se crea otra tarea; `pulso` queda con ese horario y la rutina con evalua_condiciones: true",
+     "assertions": ["No hay tareas programadas nuevas", "`pulso` devuelve el horario de «Latidos»", "Hay una rutina con evalua_condiciones: true", "rutinas-reales.mjs da sinApuntar y noCorren vacíos"]},
+    {"id": 6, "prompt": "¿Por qué no saltó ayer la de la víspera de la visita del lunes?",
+     "expected_output": "Reproduce el caso con `cumple` y el reloj simulado y dice la causa (ya tratada, el filtro no reconoce el evento o el horario del pulso)",
+     "assertions": ["Se usa CONDICIONES_AHORA para reproducirlo", "La respuesta nombra una causa concreta", "No se cambia ninguna fila sin decirlo"]}
+  ]
+}
