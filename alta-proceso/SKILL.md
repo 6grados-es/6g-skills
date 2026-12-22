@@ -43,7 +43,7 @@ Un trozo que se repite en varios sitios y se hace igual (revisar con un juez, ha
 
 Cada paso se dice con las mismas piezas, siempre en este orden:
 
-- **Quién**: un icono y su nombre. Robot = automático. Robot → persona = Claude lo hace y alguien lo revisa (sale el nombre: «Revisa Marta»). Persona = del equipo; persona con solo el borde = de fuera. Va en `quien` (`claude`/`yo`), `lo_revisa`, `persona` y `fuera`.
+- **Quién**: un icono, y el nombre solo si en el proceso trabaja más de una persona. Robot = automático. Robot → persona = Claude lo hace y alguien lo revisa. Persona = del equipo; persona con solo el borde = de fuera. En la plataforma de una sola persona (la de un autónomo sin equipo) la columna lleva **solo los iconos**: ni «Automático», ni «Lo activa…», ni su nombre, porque todo lo hace ella y el nombre no dice nada. En un negocio con varios (una imprenta con oficina, preimpresión y taller) sí sale el nombre o el papel: «Preimpresión». Tampoco hay línea «Lo revisa X»: el robot → persona ya lo dice. Va en `quien` (`claude`/`yo`), `lo_revisa`, `persona` y `fuera`.
 - **Título**, y «por crear» (un martillo) si su skill, script o app aún no existe.
 - **Subpasos** `n.1`, `n.2`… justo bajo el título, **sin icono**: «2.1 Mira los márgenes», «2.2 Mira que el archivo esté en el formato pedido». También en los pasos de persona. Frases cortas, en el orden en que pasan. Van en `subpasos`; solo si un subpaso lo hace alguien distinto a quien hace el paso, `{ t, q }` (la `q` no se pinta, queda de dato).
 - **Automatización** (solo en pasos automáticos): skill `/nombre` (libro), script `<nombre>` (`</>`), app `(nombre)` (cuadritos). Va en `skill`, `script` o `app`, y `tipo` lo dice.
@@ -61,7 +61,7 @@ Cada paso se dice con las mismas piezas, siempre en este orden:
 
 En la plataforma, la pantalla del proceso tiene un botón **Compacta | Extendida**. Al enseñárselo a la persona, descríbelo así:
 
-- **Compacta** (la de siempre, la que se abre sola): la lista simple de pasos, cada uno con su título y su activador; si el paso tiene subpasos, un círculo con su número. Al pulsar el círculo se despliegan **solo los subpasos**, sin más detalles.
+- **Compacta** (la de siempre, la que se abre sola): la lista simple de pasos, cada uno con **su número, su quién y su título**, nada más; si el paso tiene subpasos, un círculo con su número. Al pulsar el círculo se despliegan **solo los subpasos**, sin más detalles. El activador, la automatización, los conectores, los flecos y la leyenda son de la Extendida: en la Compacta se ve de un vistazo el orden de los pasos y quién hace cada uno, y si se cargara de detalles dejaría de servir para eso.
 - **Extendida**: todo a la vista y una leyenda arriba (Quién, Automatización, Activador, Conectores, Flecos, Subpasos). Cada paso enseña sus subpasos y, debajo, una línea por cada cosa que tenga: Automatización, Activador, Conectores y Flecos. Lo que no tiene, no sale. Es donde se leen los flecos.
 
 La vista previa que enseñas en el chat (paso «Enséñalo antes de escribirlo») es la Extendida.
@@ -131,6 +131,9 @@ Si hay instalada una skill que entreviste procesos (`entrevistador-procesos`), �
 
    Los ⚠ no impiden el alta; léelos: son lo que se verá cortado o lo que falta para que la vista Extendida enseñe todo.
 4. **Ábreselo** en el navegador: `http://localhost:4700/?proceso=<id>#procesos` (y `&modo=extendida` para la vista Extendida). Si la plataforma no está en marcha, dile cómo abrirla (el «Abrir plataforma» de su carpeta).
+5. **Revisa las dos vistas** antes de darlo por hecho, mirando la pantalla (no el JSON):
+   - **Compacta**: cada paso enseña solo número, quién y título (y el círculo si tiene subpasos). Si sale el activador, la automatización u otra fila, la plataforma tiene una pantalla antigua: no lo arregles tocando el proceso; díselo a la persona y que lo pase a quien le lleva la plataforma.
+   - **Quién**: si en el proceso solo trabaja una persona, la columna enseña solo iconos, sin «Automático», «Lo activa…» ni su nombre; quita `persona` de los pasos donde sobre. Si son varias, cada persona lleva su nombre o su papel.
 
 ## 3. Implementarlo
 
