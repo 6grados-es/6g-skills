@@ -43,9 +43,13 @@ function Poner($orden, $id, $nombre) {
   Mal "No he podido instalar $nombre. Cierra esta ventana, abre otra de PowerShell y repite (a veces el PATH tarda)."; return $false
 }
 
+# Llama a gh sin que sus avisos corten el instalador: en PowerShell 5.1, con 'Stop', cualquier linea que gh escriba por la
+# salida de errores (por ejemplo "This token will expire...") cuenta como un error. $LASTEXITCODE sigue diciendo si fue bien.
+function Gh-Callado { $ErrorActionPreference = 'SilentlyContinue'; & gh @args 2>$null }
+
 # Baja un archivo de la API de GitHub con tu sesion de gh (la clave no se escribe en ningun sitio).
 function Bajar-De-GitHub($ruta, $salida) {
-  $token = (& gh auth token 2>$null | Out-String).Trim()
+  $token = (Gh-Callado auth token | Out-String).Trim()
   if (-not $token) { throw 'sin sesion de gh' }
   Invoke-WebRequest -Uri "https://api.github.com/$ruta" -Headers @{ Authorization = "Bearer $token"; 'User-Agent' = '6g-edicion-instalador' } -OutFile $salida -UseBasicParsing
 }
@@ -94,14 +98,14 @@ function Instalar-Edicion {
   if (-not (Poner 'gh' 'GitHub.cli' 'GitHub CLI (gh)')) { return 1 }
 
   # 2. GitHub: la app es privada y se baja con tu cuenta.
-  & gh auth status *> $null
+  Gh-Callado auth status | Out-Null
   if ($LASTEXITCODE -ne 0) {
     Mal 'Falta entrar en GitHub con tu cuenta. En esta ventana escribe:  gh auth login'
     Write-Host '      (elige GitHub.com, HTTPS y "Login with a web browser"; el codigo y la contrasena los pones tu). Luego repite este instalador.'
     return 1
   }
-  $usuario = (& gh api user --jq .login 2>$null | Out-String).Trim()
-  & gh api "repos/$Repo" --jq .name *> $null
+  $usuario = (Gh-Callado api user --jq .login | Out-String).Trim()
+  Gh-Callado api "repos/$Repo" --jq .name | Out-Null
   if ($LASTEXITCODE -ne 0) {
     Mal "Tu cuenta de GitHub ($usuario) todavia no tiene acceso a la app."
     Write-Host "      Pide a 6 Grados (hola@6grados.es) que te den acceso con tu usuario '$usuario', acepta la invitacion que te llega por correo y repite."
@@ -131,8 +135,9 @@ function Instalar-Edicion {
     if ((Hay 'whisper-cli') -or (Hay 'whisper-cpp')) { Ok 'whisper' }
     else {
       Write-Host '  ... instalando whisper (para transcribir)'
-      $rels = Invoke-RestMethod -Uri 'https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=10' -Headers @{ 'User-Agent' = '6g-edicion-instalador' }
-      $asset = $rels | ForEach-Object { $_.assets } | Where-Object { $_.name -eq 'whisper-bin-x64.zip' } | Select-Object -First 1
+      # Version fija: las mas nuevas no siempre traen whisper-bin-x64.zip con lo que busca la app.
+      $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/ggml-org/whisper.cpp/releases/tags/b5907' -Headers @{ 'User-Agent' = '6g-edicion-instalador' }
+      $asset = $rel.assets | Where-Object { $_.name -eq 'whisper-bin-x64.zip' } | Select-Object -First 1
       if (-not $asset) { Mal 'No encuentro whisper para Windows. Avisa a 6 Grados (hola@6grados.es).'; return 1 }
       $zw = Join-Path $tmp 'whisper.zip'; $dw = Join-Path $env:LOCALAPPDATA '6g-edicion\whisper'
       Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zw -UseBasicParsing
