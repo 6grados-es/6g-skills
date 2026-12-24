@@ -100,7 +100,9 @@ const TODO = ['uno00000|' + D(-6), 'uno00000|' + D(-5), 'uno00000|' + D(-4), 'do
 const normal = (op) => { const o = ordenador(op); chat(o, 'uno', [D(-6), D(-5), D(-4)]); chat(o, 'dos', [D(-3)]); chat(o, 'tres', [D(-1)]); chat(o, 'hoy', [HOY]); return o; };
 const filasSin = (o) => Object.fromEntries(Object.entries(o.servidor().filas).sort());
 
-const caso = (n, f) => { const m = mal; f(); console.log(`${mal === m ? '✓' : '✗'} ${n}`); };
+// BANCO_PARTE=1/4 … 4/4: para pasarlas en trozos a la vez. El primer caso va en todos: de él sale lo que se compara.
+const [PARTE, DE] = (process.env.BANCO_PARTE || '1/1').split('/').map(Number); let turno = -1;
+const caso = (n, f) => { if (++turno && turno % DE !== PARTE - 1) return; const m = mal; f(); console.log(`${mal === m ? '✓' : '✗'} ${n}`); };
 let patron;
 caso('una pasada normal cuenta cada (chat, día) una vez y no cuenta hoy', () => {
   const o = normal(); o.cierre('uno', D(-5), 'Lo que apuntó el chat al cerrarse');
@@ -174,6 +176,12 @@ caso('la medida se corta a medias: se mide otra vez', () => {
   const o = normal(); o.orden('preparar', { BANCO_ESPERA: '1' });
   const f = path.join(o.dir, 'pasada', 'medida-en-marcha.json'), x = JSON.parse(fs.readFileSync(f, 'utf8')); try { process.kill(x.pid, 'SIGKILL'); } catch { /* ya acabó */ } fs.rmSync(x.M1, { force: true });
   o.pasada(); igual('lo mismo que sin corte', filasSin(o), patron);
+});
+caso('un cierre de un día sin mensajes: cuenta con 0 minutos, y no si la rutina ya estima el día de al lado', () => {
+  const o = normal(); chat(o, 'dos', [D(-3)]); o.cierre('dos', D(-3), 'Lo del día con mensajes'); o.cierre('dos', D(-2), 'Lo que Claude siguió solo'); o.pasada();
+  const f = o.servidor().filas, x = f['dos00000|' + D(-2)]; ok('cuenta', !!x && x[0].fuente === 'cierre' && x[0].con_claude_min === 0, JSON.stringify(x));
+  const s = normal(); s.cierre('dos', D(-2), 'Con el día cambiado'); s.pasada(); ok('no dos veces', !s.servidor().filas['dos00000|' + D(-2)] && !!s.servidor().filas['dos00000|' + D(-3)]);
+  const e = normal(); e.cierre('otro', D(-2), 'De un chat que la medida no conoce'); e.pasada(); ok('ni uno que no se mide', !Object.keys(e.servidor().filas).some((k) => k.startsWith('otro')));
 });
 caso('dos pasadas a la vez y un candado abandonado', () => {
   const o = normal(); fs.writeFileSync(path.join(o.dir, '.en-marcha'), JSON.stringify({ pid: process.pid, en: Date.now() })); ok('se aparta', /EN MARCHA/.test(o.orden('preparar').txt));

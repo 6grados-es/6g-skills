@@ -252,6 +252,15 @@ function hacerTanda(dias, { m, d }) {
       (suyo ? porVer.chats : porVer.solos).push({ ...x, chat: nombre(x), metricas });
     };
     chats.forEach((x) => una(x, true)); solos.forEach((x) => una(x, false));
+    // Un chat cerrado con trabajo de un día sin mensajes de la persona (Claude siguió solo) no sale en la medida de ese día: cuenta con
+    // 0 minutos. Solo si la medida lo conoce (uno excluido no entra) y la rutina no estima ya el día de al lado: sería contarlo dos veces.
+    const vistos = new Set([...(r.chats || []), ...(r.solos || [])].map((x) => x.id));
+    const laRutina = (id, x) => !deCierre.has(`${id}|${x}`) && ((datos.get(id)?.por_dia?.[x]?.presencia_min || 0) > 0 || !!diaGuardado(x)?.sesiones?.some((s) => s.id === id));
+    for (const k of deCierre.keys()) {
+      const [id, x] = k.split('|');
+      if (x !== dia || vistos.has(id) || !literal.has(id) || laRutina(id, mas(dia, -1)) || laRutina(id, mas(dia, 1))) continue;
+      sesiones.push({ id, chat: nombre({ id, titulo: datos.get(id)?.titulo }), min: 0, metricas: {}, filas: null });
+    }
     const vista = { dia };
     const enseñar = (x) => { const { id, dia: _, chat, metricas, claude_solo_min, mensajes, palabras, ...o } = x; const prev = ultimo.get(id), a = prev ? [] : antes(id, dia); return { ...o, ...(prev ? { sigue_al: prev } : {}), ...(a.length ? { ya_contado: a } : {}) }; };
     if (porVer.chats.length) vista.chats = porVer.chats.map(enseñar);
