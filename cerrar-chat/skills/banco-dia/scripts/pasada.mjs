@@ -165,12 +165,12 @@ export function montar(res, est) {
       const nota = [];
       // Más de 20 veces su rato y sin nada a la vista: se queda en 20 veces.
       if (mec !== 'P' && c.n < 1000 && h * 60 > 20 * Math.max(min * parte, 1) && !visto) { sin = Math.min(h, Math.max(20 * min * parte, 10) / 60); conf = 'baja'; nota.push('recortado: no se ve el resultado'); }
-      // Lo construido se cruza con el código escrito: 30 líneas por hora. Si las dos cuentas difieren más del doble, la media.
-      const parC = l.filter((x) => String(x.m || '').toUpperCase()[0] === 'C');
+      // Lo construido se cruza con el código escrito: 30 líneas por hora, y solo las que le tocan por su parte del chat
+      // (cargarle todas a una parte pequeña multiplicaba su cifra). Si las dos cuentas difieren más del doble, la media.
       if (mec === 'C' && c.codigo) {
-        const lin = c.codigo / 30 / parC.length;
-        if (sin > 2 * lin || lin > 2 * sin) { const v = (sin + lin) / 2; nota.push(`${Math.round(c.codigo / parC.length)} líneas ÷ 30 = ${es(lin)} h; media ${es(v)} h`); sin = v; if (conf === 'alta') conf = 'media'; }
-        else nota.push(`${Math.round(c.codigo / parC.length)} líneas ÷ 30 = ${es(lin)} h`);
+        const suyas = c.codigo * parte, lin = suyas / 30;
+        if (sin > 2 * lin || lin > 2 * sin) { const v = (sin + lin) / 2; nota.push(`${Math.round(suyas)} líneas ÷ 30 = ${es(lin)} h; media ${es(v)} h`); sin = v; if (conf === 'alta') conf = 'media'; }
+        else nota.push(`${Math.round(suyas)} líneas ÷ 30 = ${es(lin)} h`);
       }
       const x = (Array.isArray(f.x) ? f.x : f.x ? [f.x] : []).map((y) => String(y).trim().slice(0, 80)).filter(Boolean).slice(0, 6);
       filas.push({ sesion: c.id, chat: c.titulo || 'Chat sin título', dia: c.dia, parte: Math.round(parte * 1e4) / 1e4, parte_n: i + 1, con_claude_min: r2(min * parte),

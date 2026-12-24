@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const GUION = path.join(AQUI, '..', 'skills', 'banco-dia', 'scripts', 'banco.mjs');
+const { montar } = await import(pathToFileURL(path.join(path.dirname(GUION), 'pasada.mjs')).href);
 const SECRETO = 'zarzaparrilla-secreta', CLAVE = '6gh_clave_inventada_para_probar_000000';
 const p2 = (n) => String(n).padStart(2, '0');
 const fecha = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
@@ -184,6 +185,12 @@ caso('un cierre de un día sin mensajes: cuenta con 0 minutos, y no si la rutina
   // Día a día, como va de verdad: la medida de D(-2) sola no conoce el chat, pero su día anterior ya está guardado.
   const q = normal(); chat(q, 'dos', [D(-3)]); q.cierre('dos', D(-3), 'Lo del día con mensajes'); q.hoy = D(-2); q.pasada(); q.cierre('dos', D(-2), 'Lo que Claude siguió solo'); q.hoy = D(-1); q.pasada(); ok('también en la pasada diaria', !!q.servidor().filas['dos00000|' + D(-2)]);
   const e = normal(); e.cierre('otro', D(-2), 'De un chat que la medida no conoce'); e.pasada(); ok('ni uno que no se mide', !Object.keys(e.servidor().filas).some((k) => k.startsWith('otro')));
+});
+caso('construir el 15 % de un chat no carga con todo el código del chat', () => {
+  const res = { desde: HOY, hasta: HOY, chats: [{ n: 1, id: 'a', dia: HOY, min: 60, codigo: 6000, n_ficheros: 9 }] };
+  const c = montar(res, { filas: [{ n: 1, parte: 0.85, m: 'B', h: 20 }, { n: 1, parte: 0.15, m: 'C', h: 16 }] }).filas.find((f) => f.mecanismo === 'C');
+  ok('se queda en la suya', c.sin_ia_h === 16, String(c.sin_ia_h));
+  ok('entero, sí las lleva', montar(res, { filas: [{ n: 1, parte: 1, m: 'C', h: 16 }] }).filas[0].sin_ia_h === 108);
 });
 caso('dos pasadas a la vez y un candado abandonado', () => {
   const o = normal(); fs.writeFileSync(path.join(o.dir, '.en-marcha'), JSON.stringify({ pid: process.pid, en: Date.now() })); ok('se aparta', /EN MARCHA/.test(o.orden('preparar').txt));
