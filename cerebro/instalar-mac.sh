@@ -58,7 +58,7 @@ if [ -z "$DESTINO" ]; then
       [ -f "${rutas[$i]}/$NOMBRE/CLAUDE.md" ] && DESTINO="${rutas[$i]}"
     done
     if [ -z "$DESTINO" ]; then
-      echo "  Tienes varias nubes. ¿En cuál pongo la carpeta «$NOMBRE»?"
+      echo "  Tienes varias nubes. ¿En cuál pongo la carpeta «${NOMBRE}»?"
       for i in "${!rutas[@]}"; do echo "    $((i + 1)). ${nombres[$i]}"; done
       eleccion=""
       if { true < /dev/tty; } 2>/dev/null; then

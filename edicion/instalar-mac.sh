@@ -37,7 +37,7 @@ principal() {
   fi
   USUARIO="$(gh api user --jq .login 2>/dev/null || true)"
   gh api "repos/$REPO" --jq .name >/dev/null 2>&1 || mal "Tu cuenta de GitHub ($USUARIO) todavía no tiene acceso a la app.
-       Pide a 6 Grados (hola@6grados.es) que te den acceso con tu usuario «$USUARIO», acepta la invitación que te llega
+       Pide a 6 Grados (hola@6grados.es) que te den acceso con tu usuario «${USUARIO}», acepta la invitación que te llega
        por correo y repite este instalador."
   ok "GitHub ($USUARIO) con acceso a la app"
 
