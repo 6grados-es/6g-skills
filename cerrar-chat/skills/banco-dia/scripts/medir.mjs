@@ -765,16 +765,35 @@ function conTilde(ruta) {
 function sesNueva() {
   return {
     ev: [], hum: [], ent: null, cwd: null, titulo: null, privada: false, msgs: new Map(), resp: new Set(), tools: 0,
-    frases: [], skills: new Map(), agentes: 0, escritos: new Map(), escritosReales: new Map(), ficheros: new Map(), commits: 0, despliegues: 0, sinOrigen: [], conOrigen: false,
+    frases: [], arranques: [], skills: new Map(), agentes: 0, escritos: new Map(), escritosReales: new Map(), ficheros: new Map(), commits: 0, despliegues: 0, sinOrigen: [], conOrigen: false,
     resumen: null, programada: false, pd: new Map(),
   };
 }
 const inc = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
 // Lo de cada día de una sesión (para `por_dia`): usos de herramientas y lo que escribió la persona.
+// Líneas que escribe una orden de Write/Edit (solo la cuenta): Write, las del fichero; Edit, las que quedan distintas de las que había.
+function lineasDe(inp) {
+  const n = (x) => (typeof x === 'string' && x ? x.split('\n').filter((l) => RX_NO_WS.test(l)) : []);
+  const una = (e) => {
+    if (typeof get(e, 'content') === 'string') return n(e.content).length;
+    const viejas = new Set(n(get(e, 'old_string')));
+    return n(get(e, 'new_string') ?? get(e, 'new_source')).filter((l) => !viejas.has(l)).length;
+  };
+  const ed = get(inp, 'edits');
+  return Array.isArray(ed) ? ed.reduce((m, e) => m + (esDict(e) ? una(e) : 0), 0) : una(inp);
+}
+// Lo que salió un día de una sesión, para el detalle LOCAL: ficheros [ruta, veces, líneas], skills y cuentas. Nunca texto.
+function obraDia(r) {
+  return new Map([['lineas', r.lineas], ['commits', r.commits], ['despliegues', r.desp], ['agentes', r.agentes], ['skills', [...r.skills.entries()].sort((x, y) => y[1] - x[1]).slice(0, 8)],
+    ['ficheros', [...r.obra.entries()].sort((x, y) => y[1][1] - x[1][1] || cmpStr(x[0], y[0])).slice(0, 40).map(([f, [v, l]]) => [f, v, l])]]);
+}
+// ¿El título es un trozo literal de lo que se escribió en el chat? (los primeros mensajes, enteros). Solo sale el sí o el no; si no hay mensaje que mirar, sí (el título no saldrá).
+const llanoTit = (x) => normalizarEspacios(pyStr(x)).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const tituloLiteral = (s) => { const t = T(s.titulo) ? llanoTit(s.titulo) : ''; return !s.arranques.length || (t.split(' ').length >= 3 && s.arranques.some((a) => a.includes(t))); };
 function regDia(s, dia) {
   let r = s.pd.get(dia);
   if (!r) {
-    r = { tools: 0, agentes: 0, commits: 0, desp: 0, ficheros: new Set(), car: 0, pal: 0, primera: null, ultima: null };
+    r = { tools: 0, agentes: 0, commits: 0, desp: 0, ficheros: new Set(), lineas: 0, obra: new Map(), skills: new Map(), car: 0, pal: 0, primera: null, ultima: null };
     s.pd.set(dia, r);
   }
   return r;
@@ -846,6 +865,14 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
     if (!T(ts) || !TIPOS.has(typ)) return;
     const t = parseTs(ts);
     if (t === null) return;
+    // Para saber si el título copia un mensaje se miran siempre los primeros, aunque sean de antes del periodo o estén repetidos en otro registro.
+    if (typ === 'user' && s.arranques.length < 6 && !sub && !T(get(d, 'isMeta'))) {
+      const c0 = get(T(get(d, 'message')) ? d.message : {}, 'content');
+      if (!(Array.isArray(c0) && c0.length > 0 && esDict(c0[0]) && c0[0].type === 'tool_result')) {
+        const x0 = textoDe(c0);
+        if (RX_NO_WS.test(x0)) s.arranques.push(llanoTit(cpSlice(x0, 60000)));
+      }
+    }
     if (t < t0) return;
     const u = get(d, 'uuid');
     if (T(u)) {
@@ -912,6 +939,7 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
           const fp = T(f1) ? f1 : T(f2) ? f2 : T(f3) ? f3 : '';
           if (nm === 'Skill') {
             inc(s.skills, pyStr(get(inp, 'skill')));
+            inc(rd.skills, pyStr(get(inp, 'skill')));
           } else if (nm === 'Agent' || nm === 'Task') {
             s.agentes++;
             rd.agentes++;
@@ -922,7 +950,13 @@ async function leer(raiz, t0, rutasFuera, rxFuera) {
             inc(s.escritos, kCorta);
             if (!s.escritosReales.has(kCorta)) s.escritosReales.set(kCorta, new Set());
             s.escritosReales.get(kCorta).add(dReal);
-            if (!priv(pyStr(fp))) inc(s.ficheros, conTilde(fp));
+            if (!priv(pyStr(fp))) {
+              inc(s.ficheros, conTilde(fp));
+              const nl = lineasDe(inp);
+              const o = rd.obra.get(conTilde(fp)) || [0, 0];
+              rd.obra.set(conTilde(fp), [o[0] + 1, o[1] + nl]);
+              rd.lineas += nl;
+            }
           } else if (nm === 'Bash') {
             const c0 = get(inp, 'command');
             const cm = pyStr(T(c0) ? c0 : '');
@@ -1013,7 +1047,9 @@ function basesEscritorio() {
   if (PLAT === 'win32') return [path.join(process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming'), 'Claude')];
   return [path.join(HOME, '.config', 'Claude')];
 }
-function escritorio() {
+// `t0`: una ficha que no se toca desde antes del primer día medido es de un chat sin actividad en esos días, y no se abre. Las
+// demás se leen de 16 en 16: con miles de chats y un antivirus que revisa cada fichero al abrirlo, de una en una eran minutos.
+async function escritorio(t0) {
   const out = new Map();
   for (const b of basesEscritorio()) {
     if (!b || !esCarpeta(b)) continue;
@@ -1022,14 +1058,18 @@ function escritorio() {
       if (!d1 || n1.startsWith('.')) continue;
       for (const [n2, d2] of listaCruda(path.join(raiz, n1)) || []) {
         if (!d2 || n2.startsWith('.')) continue;
-        for (const [f] of listaCruda(path.join(raiz, n1, n2)) || []) {
-          if (!(f.length >= 11 && f.startsWith('local_') && f.endsWith('.json'))) continue;
-          let d;
-          try {
-            d = JSON.parse(DEC.decode(fs.readFileSync(path.join(raiz, n1, n2, f))));
-          } catch {
-            continue;
+        const rutas = (listaCruda(path.join(raiz, n1, n2)) || []).map(([f]) => f)
+          .filter((f) => f.length >= 11 && f.startsWith('local_') && f.endsWith('.json')).map((f) => path.join(raiz, n1, n2, f))
+          .filter((f) => { try { return fs.statSync(f).mtimeMs / 1000 >= t0; } catch { return false; } });
+        const leidas = new Array(rutas.length);
+        let k = 0;
+        await Promise.all(Array.from({ length: 16 }, async () => {
+          while (k < rutas.length) {
+            const i = k++;
+            try { leidas[i] = JSON.parse(DEC.decode(await fs.promises.readFile(rutas[i]))); } catch { /* ilegible: sin título */ }
           }
+        }));
+        for (const d of leidas) {
           if (!esDict(d)) continue;
           const pts0 = get(d, 'postTurnSummary');
           const pts = T(pts0) ? pts0 : {};
@@ -1782,7 +1822,7 @@ async function main(argv) {
     return 2;
   }
   const [S, lect] = await leer(raiz, t0, rutasFuera, rxFuera);
-  const meta = escritorio();
+  const meta = await escritorio(t0);
   for (const [sid, s] of S) {
     const m = meta.get(sid) || {};
     if (!T(s.titulo) && T(m.titulo)) s.titulo = m.titulo;
@@ -1939,8 +1979,14 @@ async function main(argv) {
       det.set(cpSlice(sid, 8), new Map([
         ['mensajes', fr.filter((x) => x[1]).map(([t, f]) => [isoMinutos(t), f])],
         ['ficheros', fich],
+        ['titulo_literal', tituloLiteral(s)],
+        ['obra', new Map([...s.pd.entries()].sort((x, y) => cmpStr(x[0], y[0])).map(([dia, r]) => [dia, obraDia(r)]))],
       ]));
     }
+    // Lo que trabajó sin la persona delante (rutinas y subchats), uno a uno: solo los que dejaron algo escrito o publicado.
+    det.set('automaticas', [...autos.entries()].map(([sid, s]) => new Map([['id', cpSlice(sid, 8)], ['titulo', T(s.titulo) ? pyStr(s.titulo) : null], ['titulo_literal', tituloLiteral(s)],
+      ['carpeta', corta(s.cwd, 3)], ['programada', s.programada], ['obra', new Map([...s.pd.entries()].sort((x, y) => cmpStr(x[0], y[0])).map(([dia, r]) => [dia, obraDia(r)]))]]))
+      .filter((x) => [...x.get('obra').values()].some((o) => o.get('ficheros').length || o.get('commits') || o.get('despliegues'))));
     fs.writeFileSync(a.detalle, dumpsPy(det), 'utf8');
   }
   const h = (mn) => `${Math.trunc(floorDivF(mn, 60))} h ${pad(Math.trunc(mn % 60))}`;
