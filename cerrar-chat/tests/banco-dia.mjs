@@ -181,6 +181,8 @@ caso('un cierre de un día sin mensajes: cuenta con 0 minutos, y no si la rutina
   const o = normal(); chat(o, 'dos', [D(-3)]); o.cierre('dos', D(-3), 'Lo del día con mensajes'); o.cierre('dos', D(-2), 'Lo que Claude siguió solo'); o.pasada();
   const f = o.servidor().filas, x = f['dos00000|' + D(-2)]; ok('cuenta', !!x && x[0].fuente === 'cierre' && x[0].con_claude_min === 0, JSON.stringify(x));
   const s = normal(); s.cierre('dos', D(-2), 'Con el día cambiado'); s.pasada(); ok('no dos veces', !s.servidor().filas['dos00000|' + D(-2)] && !!s.servidor().filas['dos00000|' + D(-3)]);
+  // Día a día, como va de verdad: la medida de D(-2) sola no conoce el chat, pero su día anterior ya está guardado.
+  const q = normal(); chat(q, 'dos', [D(-3)]); q.cierre('dos', D(-3), 'Lo del día con mensajes'); q.hoy = D(-2); q.pasada(); q.cierre('dos', D(-2), 'Lo que Claude siguió solo'); q.hoy = D(-1); q.pasada(); ok('también en la pasada diaria', !!q.servidor().filas['dos00000|' + D(-2)]);
   const e = normal(); e.cierre('otro', D(-2), 'De un chat que la medida no conoce'); e.pasada(); ok('ni uno que no se mide', !Object.keys(e.servidor().filas).some((k) => k.startsWith('otro')));
 });
 caso('dos pasadas a la vez y un candado abandonado', () => {
